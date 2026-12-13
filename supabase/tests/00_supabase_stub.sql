@@ -26,3 +26,9 @@ $$ select string_to_array(name, '/') $$;
 grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
 grant execute on function storage.foldername(text) to authenticated;
+
+-- Like Supabase: objects created in "public" are granted to anon and authenticated by default.
+-- The migrations must take back what anon should not have; 40_anon_tests.sql checks it.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
