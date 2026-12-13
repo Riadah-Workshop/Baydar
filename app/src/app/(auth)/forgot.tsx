@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Banner, Button, Field, H1, OtpInput, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -8,7 +8,7 @@ import { checkPassword } from '../../lib/password';
 import { COUNTRIES, formatPhone, normalizePhone } from '../../lib/phone';
 import { errorText } from '../../lib/useLoad';
 
-/** Forgot password: phone → SMS code → new password (OWASP forgot-password flow). */
+/** Forgot password: phone → code (WhatsApp, SMS on resend) → new password (OWASP forgot-password flow). */
 export default function Forgot() {
   const { setResetInProgress } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -21,6 +21,12 @@ export default function Forgot() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   const sendCode = async () => {
     const n = normalizePhone(phone, country);
@@ -30,8 +36,9 @@ export default function Forgot() {
       await api.requestPasswordReset(n);
       setE164(n);
       // Same message whether or not the number is registered.
-      setInfo('إذا كان هذا الرقم مسجلاً في بيدر، سيصلك رمز خلال دقيقة.');
+      setInfo('إذا كان هذا الرقم مسجلاً في بيدر، سيصلك رمز على واتساب خلال دقيقة.');
       setStep(2);
+      setWait(60);
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   };
@@ -81,6 +88,11 @@ export default function Forgot() {
           <P muted>أدخل الرمز المرسل إلى {formatPhone(e164)}</P>
           <OtpInput value={code} onChange={setCode} />
           <Button title="تحقق" onPress={verify} loading={busy} />
+          <Button title={wait > 0 ? `لم يصل؟ يمكنك طلبه برسالة نصية بعد ${wait} ثانية` : 'لم يصل؟ أرسله برسالة نصية'} variant="ghost" disabled={wait > 0 || busy}
+            onPress={async () => {
+              setError(null);
+              try { await api.requestPasswordReset(e164); setWait(60); setInfo('إذا كان هذا الرقم مسجلاً، أرسلنا الرمز برسالة نصية.'); } catch (e) { setError(errorText(e)); }
+            }} />
           <Button title="غيّر الرقم" variant="ghost" onPress={() => { setStep(1); setCode(''); setInfo(null); }} />
           {api.mode === 'demo' ? <P small muted>في النسخة التجريبية الرمز هو 123456</P> : null}
         </>

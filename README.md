@@ -49,6 +49,7 @@
    3. `supabase/migrations/20261213000300_weather_dairy_poultry.sql` (موقع الأرض، وسجل الحليب، وحساب المداجن)
    4. `supabase/migrations/20261213000400_land_scan.sql` (نقاط الأرض وصورها، ومكان خاص لحفظ الصور)
    5. `supabase/migrations/20261213000500_close_anon_access.sql` (يغلق الوصول لغير المسجلين إلا المقالات المنشورة)
+   6. `supabase/migrations/20261213000600_otp_channel.sql` (يختار واتساب أو الرسالة النصية لرمز التحقق)
 3. افتح **Authentication → Providers → Phone** وفعّله:
    - اختر مزوّد رسائل SMS (مثل Twilio أو Vonage أو MessageBird). هذه الخدمة **مدفوعة** حسب عدد الرسائل.
    - للتجربة بلا تكلفة: أضف «أرقام اختبار» (Test phone numbers) برمز ثابت، مثل `963911111111=123456`.
@@ -65,6 +66,48 @@
    ```
    مفتاح `anon` عام بطبيعته ولا خطر من وجوده في التطبيق، لأن الحماية كلها في قاعدة البيانات. **لا تضع أبداً** مفتاح `service_role` في التطبيق.
 7. أعد تشغيل `npx expo start`. لن تظهر كلمة «نسخة تجريبية» بعد الآن.
+
+### رمز التحقق على واتساب (أرخص من الرسائل النصية)
+
+يصل رمز التحقق على **واتساب** أولاً (نحو سنت واحد للرمز إلى سوريا). إن ضغط المستخدم «لم يصل؟ أرسله برسالة نصية» خلال 10 دقائق، يصله الرمز **برسالة نصية** عبر Infobip (نحو 10 سنتات). يقوم بذلك برنامج صغير على Supabase اسمه `send-otp` في `supabase/functions/send-otp`.
+
+**أ. في Meta (واتساب)** — الشركة المرسلة يجب أن تكون مسجلة خارج سوريا:
+
+1. أنشئ حساب أعمال على business.facebook.com باسم شركتك، ووثّقه (التوثيق يرفع عدد الرسائل المسموح يومياً).
+2. في developers.facebook.com: **My Apps → Create App → Business**، ثم أضف منتج **WhatsApp**. أضف رقم هاتف لواتساب الأعمال (رقم غير مستخدم في تطبيق واتساب العادي).
+3. في **WhatsApp Manager → Message templates → Create template**:
+   - الفئة: **Authentication**، والاسم: `baydar_code`، واللغة: **Arabic**.
+   - طريقة الرمز: **Copy code**، وفعّل نصيحة الأمان، وصلاحية الرمز 10 دقائق، ثم أرسله للموافقة.
+4. رمز دائم: **Business settings → Users → System users → Add** (بصلاحية Admin)، ثم **Assign assets** للتطبيق وحساب واتساب، ثم **Generate token** بالصلاحيتين `whatsapp_business_messaging` و`whatsapp_business_management`. انسخه.
+5. من صفحة **WhatsApp → API Setup** انسخ **Phone number ID**.
+
+**ب. في Infobip (للرسالة النصية الاحتياطية، اختياري لكنه موصى به):** أنشئ حساباً، وأنشئ مفتاح API بصلاحية `sms:message:send`، وانسخ **Base URL** من الصفحة الرئيسية للحساب.
+
+**ج. في Supabase:**
+
+1. شغّل ملف قاعدة البيانات السادس في SQL Editor.
+2. انشر البرنامج من مجلد المشروع:
+   ```
+   npx supabase login
+   npx supabase link --project-ref رمز-مشروعك
+   npx supabase functions deploy send-otp --no-verify-jwt
+   ```
+   رمز المشروع هو الجزء الأول من عنوانه (`xxxx` في `https://xxxx.supabase.co`).
+3. في لوحة Supabase: **Authentication → Hooks → Add hook → Send SMS hook**، النوع **HTTPS**، والعنوان `https://رمز-مشروعك.supabase.co/functions/v1/send-otp`. اضغط **Generate secret** وانسخ السر، ثم احفظ.
+4. أضف الأسرار في **Edge Functions → Secrets** (أو بالأمر `npx supabase secrets set`):
+
+   | الاسم | القيمة |
+   | --- | --- |
+   | `SEND_SMS_HOOK_SECRET` | السر من الخطوة 3 (يبدأ بـ `v1,whsec_`) |
+   | `OTP_HASH_SALT` | أي نص عشوائي طويل |
+   | `WHATSAPP_TOKEN` | الرمز الدائم من أ-4 |
+   | `WHATSAPP_PHONE_NUMBER_ID` | من أ-5 |
+   | `INFOBIP_BASE_URL` و`INFOBIP_API_KEY` | من ب (اختياري) |
+   | `INFOBIP_SENDER` | اسم المرسل، مثلاً `Baydar` (اختياري) |
+
+5. جرّب: أنشئ حساباً برقمك من الموقع، فيجب أن يصلك الرمز على واتساب. ثم جرّب «لم يصل؟ أرسله برسالة نصية».
+
+**الخصوصية:** لا يُحفظ رقم الهاتف ولا الرمز في السجلات. يُحفظ فقط بصمة مشفرة للرقم لمدة 24 ساعة لمعرفة إن كان الطلب إعادة إرسال.
 
 ### اجعل نفسك مديراً
 

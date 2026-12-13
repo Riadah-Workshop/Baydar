@@ -34,11 +34,12 @@ export default function Verify() {
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>أدخل رمز التحقق</H1>
-      <P muted>أرسلنا رمزاً إلى {formatPhone(phone)}</P>
+      <P muted>أرسلنا رمز التحقق على واتساب إلى {formatPhone(phone)}</P>
       {error ? <Banner tone="bad" text={error} /> : null}
       <OtpInput value={code} onChange={setCode} />
       <Button title="تأكيد" onPress={submit} loading={busy} />
-      <Button title={wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'أعد إرسال الرمز'} variant="ghost" disabled={wait > 0} onPress={resend} />
+      {/* A resend within 10 minutes goes by SMS (no WhatsApp, or no internet on the phone). */}
+      <Button title={wait > 0 ? `لم يصل؟ يمكنك طلبه برسالة نصية بعد ${wait} ثانية` : 'لم يصل؟ أرسله برسالة نصية'} variant="ghost" disabled={wait > 0} onPress={resend} />
       {api.mode === 'demo' ? <P small muted>في النسخة التجريبية الرمز هو 123456</P> : null}
     </Screen>
   );
