@@ -109,7 +109,22 @@ npm run build:web
 3. لنطاقك (مثلاً `baydar.org`): من صفحة المشروع **Custom domains → Set up a domain**، واتبع التعليمات.
 4. الروابط الداخلية مثل `/land/123` تعمل تلقائياً لأن الموقع صفحة واحدة.
 
-ولتحديث الموقع لاحقاً: ابنِ من جديد وارفع `dist` مرة أخرى. ويمكن ربط المشروع بمستودع GitHub ليُنشر تلقائياً.
+ولتحديث الموقع لاحقاً: ابنِ من جديد وارفع `dist` مرة أخرى، أو استعمل النشر التلقائي في الأسفل.
+
+### النشر التلقائي من GitHub (موصى به)
+
+في المستودع ملف `.github/workflows/deploy-web.yml`: كلما دُمج تغيير في `main` يُبنى الموقع ويُنشر على Cloudflare Pages وحده. تجهيزه مرة واحدة:
+
+1. في Cloudflare: **My Profile → API Tokens → Create Token → Custom token**، وأعطه صلاحية **Account · Cloudflare Pages · Edit**. انسخ الرمز.
+2. انسخ **Account ID** من صفحة حسابك في Cloudflare.
+3. في GitHub: **Settings → Secrets and variables → Actions → New repository secret**، وأضف أربعة:
+   - `CLOUDFLARE_API_TOKEN`: الرمز من الخطوة 1.
+   - `CLOUDFLARE_ACCOUNT_ID`: من الخطوة 2.
+   - `EXPO_PUBLIC_SUPABASE_URL` و`EXPO_PUBLIC_SUPABASE_ANON_KEY`: من مشروع Supabase (المرحلة 3).
+4. من تبويب **Actions** في GitHub: **Deploy website → Run workflow**. أول تشغيل ينشئ مشروعاً اسمه `baydar` ويعطيك رابط `baydar.pages.dev`.
+5. اربط نطاقك: في Cloudflare افتح مشروع **baydar → Custom domains → Set up a domain**، واكتب نطاقك (مثلاً `baydar.org` و`www.baydar.org`). إن كان النطاق مسجلاً في Cloudflare تُضبط الإعدادات وحدها، وإلا فيعطيك سجلات DNS تضيفها عند مسجّل النطاق.
+
+ما دامت الأسرار الأربعة غير مضافة، يتوقف النشر بهدوء، فلا تُنشر النسخة التجريبية بدل الموقع الحقيقي أبداً.
 
 ### الطريقة ب: Expo Hosting
 
