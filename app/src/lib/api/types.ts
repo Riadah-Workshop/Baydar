@@ -10,7 +10,9 @@ export type RequestStatus = 'open' | 'accepted' | 'closed' | 'cancelled';
 export type Profile = {
   id: string;
   full_name: string;
-  phone: string | null;
+  phone: string | null; // verified sign-in phone
+  email: string | null; // sign-in email
+  contact_phone: string | null; // optional, typed by the user, shown to the pro after acceptance
   governorate: string | null;
   village: string | null;
   role: AppRole;
@@ -111,6 +113,7 @@ export type SignUpMeta = {
   farms: boolean;
   raises_livestock: boolean;
   keeps_poultry: boolean;
+  contact_phone?: string; // digits, optional (email sign-ups)
 };
 
 // ---- poultry

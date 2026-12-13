@@ -184,6 +184,7 @@ export function Landing() {
             <Text style={{ fontWeight: '800', color: colors.green, fontSize: 16 }}>نسخة تجريبية: البيانات على هذا الجهاز فقط، ولا تصل رسائل حقيقية.</Text>
             <Text style={{ color: colors.inkSoft }}>رمز التحقق: {DEMO_CODE} · كلمة السر لكل الحسابات الجاهزة: {DEMO_PASSWORD}</Text>
             <Text style={{ color: colors.inkSoft }}>مزارع ومربي 0911111111 · صاحب مدجنة 0922222222 · طبيب بيطري 0933333333 · مهندسة زراعية 0944444444 · مدير 0900000000</Text>
+            <Text style={{ color: colors.inkSoft }}>بالبريد الإلكتروني: sami@baydar.tech</Text>
           </View>
         ) : null}
       </Band>

@@ -33,6 +33,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      # Sign-in methods on the website: repository variable (not secret), default email only.
+      EXPO_PUBLIC_AUTH_METHODS: ${{ vars.EXPO_PUBLIC_AUTH_METHODS || 'email' }}
     steps:
       - name: Check the secrets are set
         id: ready

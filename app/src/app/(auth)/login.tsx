@@ -1,24 +1,22 @@
 import { Link, router } from 'expo-router';
 import React, { useState } from 'react';
-import { Banner, Button, Field, H1, P, PhoneField, Screen } from '../../components/ui';
+import { LoginInput, useLoginInput } from '../../components/LoginInput';
+import { Banner, Button, Field, H1, P, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
-import { COUNTRIES, normalizePhone } from '../../lib/phone';
 import { errorText } from '../../lib/useLoad';
 
 export default function Login() {
-  const [country, setCountry] = useState(COUNTRIES[0]);
-  const [phone, setPhone] = useState('');
+  const id = useLoginInput();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    const e164 = normalizePhone(phone, country);
-    if (!e164) { setError('رقم الهاتف غير صحيح.'); return; }
+    if (!id.login) { setError(id.invalidText); return; }
     if (!password) { setError('أدخل كلمة السر.'); return; }
     setBusy(true); setError(null);
     try {
-      await api.signIn(e164, password);
+      await api.signIn(id.login, password);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -31,7 +29,7 @@ export default function Login() {
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>تسجيل الدخول</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
-      <PhoneField value={phone} onChangeText={setPhone} country={country} onCountry={setCountry} />
+      <LoginInput state={id} />
       <Field label="كلمة السر" value={password} onChangeText={setPassword} secure textContentType="password" autoComplete="password" onSubmitEditing={submit} />
       <Button title="دخول" onPress={submit} loading={busy} />
       <Link href="/forgot" style={{ color: '#1F4D3A', fontWeight: '600', textAlign: 'center', padding: 12 }}>نسيت كلمة السر؟</Link>

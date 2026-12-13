@@ -24,7 +24,7 @@ function UserRow({ u, onChange, me }: { u: Profile; onChange: () => void; me: st
   return (
     <Card>
       <Row>
-        <View style={{ flex: 1 }}><H2>{u.full_name}</H2><P small muted>{formatPhone(u.phone)} · {u.governorate ?? '—'}</P></View>
+        <View style={{ flex: 1 }}><H2>{u.full_name}</H2><P small muted>{u.phone ? formatPhone(u.phone) : u.email ?? '—'} · {u.governorate ?? '—'}</P></View>
         <Badge label={ROLE[u.role]} />
       </Row>
       <Row>
