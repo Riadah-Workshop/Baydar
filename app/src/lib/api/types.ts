@@ -1,0 +1,194 @@
+export type AppRole = 'member' | 'vet' | 'agronomist' | 'seller' | 'admin';
+export type VerificationStatus = 'none' | 'pending' | 'verified' | 'rejected';
+export type Irrigation = 'rainfed' | 'well' | 'river' | 'drip';
+export type Species = 'cattle' | 'sheep' | 'goat' | 'poultry' | 'camel' | 'horse';
+export type AnimalSex = 'male' | 'female' | 'group';
+export type AnimalEventKind = 'vaccination' | 'treatment' | 'birth' | 'weight' | 'heat' | 'milk' | 'note';
+export type RequestKind = 'vet' | 'agronomist';
+export type RequestStatus = 'open' | 'accepted' | 'closed' | 'cancelled';
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  governorate: string | null;
+  village: string | null;
+  role: AppRole;
+  verification_status: VerificationStatus;
+  farms: boolean;
+  raises_livestock: boolean;
+  keeps_poultry: boolean;
+  available: boolean;
+  suspended: boolean;
+  created_at: string;
+};
+
+export type Land = {
+  id: string;
+  owner_id: string;
+  name: string;
+  governorate: string | null;
+  village: string | null;
+  area_dunam: number | null;
+  irrigation: Irrigation;
+  stability_zone: number | null;
+  soil_ph: number | null;
+  soil_ec: number | null;
+  organic_matter: number | null;
+  texture: 'clay' | 'loam' | 'sandy' | 'silty' | null;
+  previous_crops: string[];
+  latitude: number | null;
+  longitude: number | null;
+  created_at: string;
+};
+export type LandInput = Omit<Land, 'id' | 'owner_id' | 'created_at'>;
+
+export type Animal = {
+  id: string;
+  owner_id: string;
+  species: Species;
+  tag: string;
+  breed: string | null;
+  sex: AnimalSex;
+  birth_date: string | null;
+  age_estimate_months: number | null;
+  head_count: number;
+  isolated: boolean;
+  notes: string | null;
+  created_at: string;
+};
+export type AnimalInput = Omit<Animal, 'id' | 'owner_id' | 'created_at' | 'isolated'>;
+
+export type AnimalEvent = {
+  id: string;
+  animal_id: string;
+  kind: AnimalEventKind;
+  title: string;
+  details: string | null;
+  withdrawal_days: number | null;
+  occurred_on: string | null;
+  due_on: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export type AnimalEventInput = Omit<AnimalEvent, 'id' | 'created_by' | 'created_at'>;
+
+export type ServiceRequest = {
+  id: string;
+  requester_id: string;
+  kind: RequestKind;
+  urgent: boolean;
+  animal_id: string | null;
+  land_id: string | null;
+  description: string;
+  governorate: string | null;
+  village: string | null;
+  status: RequestStatus;
+  assignee_id: string | null;
+  accepted_at: string | null;
+  closed_at: string | null;
+  rating: number | null;
+  created_at: string;
+};
+export type RequestInput = Pick<ServiceRequest, 'kind' | 'urgent' | 'animal_id' | 'land_id' | 'description'>;
+
+export type Message = { id: string; request_id: string; sender_id: string | null; body: string; created_at: string };
+export type Contact = { full_name: string; phone: string | null };
+export type Broadcast = {
+  id: string; governorate: string | null; title: string; body: string;
+  audience: 'all' | 'farmers' | 'livestock' | 'pros'; created_at: string;
+};
+export type AuditEntry = { id: number; actor_id: string | null; action: string; entity: string; entity_id: string | null; created_at: string };
+export type AdminStats = Record<
+  'users' | 'farmers' | 'livestock' | 'vets' | 'agronomists' | 'pending_verifications' |
+  'open_requests' | 'accepted_requests' | 'closed_requests' | 'animals' | 'lands', number> & { poultry?: number; birds?: number };
+
+export type SignUpMeta = {
+  full_name: string;
+  governorate: string;
+  village?: string;
+  role: Exclude<AppRole, 'admin'>;
+  farms: boolean;
+  raises_livestock: boolean;
+  keeps_poultry: boolean;
+};
+
+// ---- poultry
+export type PoultryPurpose = 'layers' | 'breeders';
+export type PoultrySystem = 'cage' | 'floor' | 'free_range';
+export type Ventilation = 'natural' | 'fans' | 'tunnel';
+export type PoultryHouse = {
+  id: string;
+  owner_id: string;
+  name: string;
+  purpose: PoultryPurpose;
+  system: PoultrySystem;
+  ventilation: Ventilation;
+  breed: string | null;
+  birds_placed: number;
+  placed_on: string; // YYYY-MM-DD
+  age_at_placement_weeks: number;
+  length_m: number | null;
+  width_m: number | null;
+  governorate: string | null;
+  notes: string | null;
+  created_at: string;
+};
+export type PoultryHouseInput = Omit<PoultryHouse, 'id' | 'owner_id' | 'created_at'>;
+export type PoultryLog = {
+  id: string;
+  house_id: string;
+  owner_id: string;
+  log_date: string;
+  eggs: number;
+  broken: number;
+  deaths: number;
+  feed_kg: number | null;
+  water_l: number | null;
+  note: string | null;
+  created_at: string;
+};
+export type PoultryLogInput = Pick<PoultryLog, 'house_id' | 'log_date' | 'eggs' | 'broken' | 'deaths' | 'feed_kg' | 'water_l' | 'note'>;
+export type HatchBatch = {
+  id: string;
+  owner_id: string;
+  name: string;
+  source_house_id: string | null;
+  set_on: string;
+  eggs_set: number;
+  infertile: number | null;
+  hatched: number | null;
+  status: 'incubating' | 'done';
+  notes: string | null;
+  created_at: string;
+};
+export type HatchBatchInput = Pick<HatchBatch, 'name' | 'source_house_id' | 'set_on' | 'eggs_set' | 'notes'>;
+export type HatchBatchPatch = Partial<Pick<HatchBatch, 'infertile' | 'hatched' | 'status' | 'notes'>>;
+
+// ---- land scan
+export type LandPointKind = 'corner' | 'soil' | 'tree' | 'water' | 'rock' | 'entrance' | 'note';
+export type LandPoint = {
+  id: string;
+  land_id: string;
+  owner_id: string;
+  kind: LandPointKind;
+  seq: number;
+  latitude: number;
+  longitude: number;
+  altitude_m: number | null;
+  accuracy_m: number | null;
+  note: string | null;
+  photo_path: string | null;
+  photo_url?: string | null; // resolved for display (signed URL, or local in demo)
+  created_at: string;
+};
+export type LandPointInput = Pick<LandPoint, 'land_id' | 'kind' | 'seq' | 'latitude' | 'longitude' | 'altitude_m' | 'accuracy_m' | 'note'>;
+/** A photo taken on the phone: local file URI, and base64 for the demo backend only. */
+export type PhotoInput = { uri: string; base64?: string | null };
+
+/** Errors shown to users are translated to Arabic here, never raw server text. */
+export class AppError extends Error {
+  constructor(public userMessage: string, public code?: string) {
+    super(userMessage);
+  }
+}

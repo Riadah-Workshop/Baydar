@@ -1,0 +1,310 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { config } from '../config';
+import { secureStorage } from '../secureStorage';
+import type { AuthListener, Backend } from './backend';
+import { AppError } from './types';
+import type {
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint,
+} from './types';
+
+const plus = (e164: string) => '+' + e164;
+
+/** Translate server errors to Arabic. Never show raw server messages to users. */
+/** File names only (not secrets): random v4-style id. */
+const newId = () => {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+};
+
+function toAppError(err: unknown): AppError {
+  const e = err as { message?: string; code?: string; status?: number; name?: string };
+  const msg = (e?.message ?? '').toLowerCase();
+  const code = e?.code ?? '';
+  if (e?.status === 429 || msg.includes('rate limit') || msg.includes('too many'))
+    return new AppError('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.', 'rate_limited');
+  if (msg.includes('invalid login credentials'))
+    return new AppError('رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
+  if (msg.includes('expired') || msg.includes('invalid otp') || msg.includes('token has expired') || msg.includes('otp'))
+    return new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+  if (msg.includes('already registered') || msg.includes('already exists'))
+    return new AppError('هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
+  if (msg.includes('phone not confirmed'))
+    return new AppError('لم يتم تأكيد رقم الهاتف بعد. أدخل الرمز الذي وصلك.', 'not_confirmed');
+  if (msg.includes('password') && (msg.includes('weak') || msg.includes('short') || msg.includes('characters')))
+    return new AppError('كلمة السر ضعيفة. استخدم 8 أحرف على الأقل وتجنّب الكلمات الشائعة.', 'weak_password');
+  if (msg.includes('same password') || msg.includes('different from the old'))
+    return new AppError('كلمة السر الجديدة يجب أن تختلف عن القديمة.', 'same_password');
+  if (msg.includes('no longer open')) return new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
+  if (code === '42501' || msg.includes('permission') || msg.includes('row-level security') || msg.includes('not allowed'))
+    return new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+  if (code === '23505') return new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
+  if (code === '23514') return new AppError('بعض القيم غير صحيحة. راجع الحقول.', 'invalid');
+  if (msg.includes('network') || msg.includes('fetch')) return new AppError('تعذّر الاتصال. تأكد من الإنترنت.', 'network');
+  return new AppError('حدث خطأ غير متوقع. حاول مرة أخرى.', 'unknown');
+}
+
+async function run<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
+  const { data, error } = await p;
+  if (error) throw toAppError(error);
+  return data;
+}
+
+export function createSupabaseBackend(): Backend {
+  const sb: SupabaseClient = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+    auth: {
+      storage: secureStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const uid = async () => {
+    const { data } = await sb.auth.getSession();
+    const id = data.session?.user.id;
+    if (!id) throw new AppError('انتهت الجلسة. سجّل الدخول مرة أخرى.', 'no_session');
+    return id;
+  };
+
+  return {
+    mode: 'supabase',
+
+    async currentUserId() {
+      const { data } = await sb.auth.getSession();
+      return data.session?.user.id ?? null;
+    },
+    onAuthChange(cb: AuthListener) {
+      const { data } = sb.auth.onAuthStateChange((_e, session) => cb(session?.user.id ?? null));
+      return () => data.subscription.unsubscribe();
+    },
+    async signUp(phone, password, meta) {
+      await run(sb.auth.signUp({ phone: plus(phone), password, options: { data: meta, channel: 'sms' } }));
+    },
+    async verifySignUp(phone, code) {
+      await run(sb.auth.verifyOtp({ phone: plus(phone), token: code, type: 'sms' }));
+    },
+    async resendSignUpCode(phone) {
+      await run(sb.auth.resend({ type: 'sms', phone: plus(phone) }));
+    },
+    async signIn(phone, password) {
+      await run(sb.auth.signInWithPassword({ phone: plus(phone), password }));
+    },
+    async requestPasswordReset(phone) {
+      // Same answer whether the number exists or not (prevents account enumeration).
+      const { error } = await sb.auth.signInWithOtp({ phone: plus(phone), options: { shouldCreateUser: false } });
+      if (error && (error.status === 429 || /rate/i.test(error.message))) throw toAppError(error);
+    },
+    async verifyResetCode(phone, code) {
+      await run(sb.auth.verifyOtp({ phone: plus(phone), token: code, type: 'sms' }));
+    },
+    async setNewPassword(password) {
+      await run(sb.auth.updateUser({ password }));
+    },
+    async changePassword(phone, current, next) {
+      // Re-authenticate before changing the password (OWASP ASVS 2.1.5).
+      await run(sb.auth.signInWithPassword({ phone: plus(phone), password: current }));
+      await run(sb.auth.updateUser({ password: next }));
+    },
+    async signOut() {
+      await sb.auth.signOut({ scope: 'local' });
+    },
+    async deleteAccount() {
+      await run(sb.rpc('delete_my_account'));
+      await sb.auth.signOut({ scope: 'local' });
+    },
+
+    async getMyProfile() {
+      const id = await uid();
+      return run(sb.from('profiles').select('*').eq('id', id).maybeSingle()) as Promise<Profile | null>;
+    },
+    async updateMyProfile(patch) {
+      const id = await uid();
+      return run(sb.from('profiles').update(patch).eq('id', id).select('*').single()) as Promise<Profile>;
+    },
+    async requestVerification(licenceNumber) {
+      const id = await uid();
+      await run(sb.from('verification_documents').insert({ user_id: id, doc_type: 'syndicate_card', licence_number: licenceNumber }));
+    },
+
+    async listLands() {
+      return run(sb.from('lands').select('*').order('created_at', { ascending: false })) as Promise<Land[]>;
+    },
+    async getLand(id) {
+      return run(sb.from('lands').select('*').eq('id', id).maybeSingle()) as Promise<Land | null>;
+    },
+    async createLand(input) {
+      const owner_id = await uid();
+      return run(sb.from('lands').insert({ ...input, owner_id }).select('*').single()) as Promise<Land>;
+    },
+    async deleteLand(id) {
+      // Photos first (storage does not cascade), then the land; its points cascade.
+      const pts = (await run(sb.from('land_points').select('photo_path').eq('land_id', id))) as { photo_path: string | null }[];
+      const paths = pts.map((x) => x.photo_path).filter((x): x is string => !!x);
+      if (paths.length) await sb.storage.from('land-photos').remove(paths);
+      await run(sb.from('lands').delete().eq('id', id));
+    },
+    async setLandLocation(id, lat, lon) {
+      await run(sb.from('lands').update({ latitude: lat, longitude: lon }).eq('id', id));
+    },
+    async listLandPoints(landId) {
+      const pts = (await run(sb.from('land_points').select('*').eq('land_id', landId).order('seq'))) as LandPoint[];
+      const withPhoto = pts.filter((x) => x.photo_path);
+      if (withPhoto.length) {
+        const { data } = await sb.storage.from('land-photos').createSignedUrls(withPhoto.map((x) => x.photo_path!), 3600);
+        const byPath = new Map((data ?? []).map((s) => [s.path, s.signedUrl]));
+        pts.forEach((x) => { x.photo_url = x.photo_path ? byPath.get(x.photo_path) ?? null : null; });
+      }
+      return pts;
+    },
+    async addLandPoint(input, photo) {
+      const owner_id = await uid();
+      let photo_path: string | null = null;
+      if (photo) {
+        const id = newId();
+        photo_path = `${owner_id}/${input.land_id}/${id}.jpg`;
+        const bytes = await (await fetch(photo.uri)).arrayBuffer();
+        const { error } = await sb.storage.from('land-photos').upload(photo_path, bytes, { contentType: 'image/jpeg', upsert: false });
+        if (error) throw new AppError('تعذّر رفع الصورة. تحقق من الإنترنت وحاول مرة أخرى.', 'upload');
+      }
+      return run(sb.from('land_points').insert({ ...input, owner_id, photo_path }).select('*').single()) as Promise<LandPoint>;
+    },
+    async deleteLandPoint(id) {
+      const pt = (await run(sb.from('land_points').select('photo_path').eq('id', id).maybeSingle())) as { photo_path: string | null } | null;
+      if (pt?.photo_path) await sb.storage.from('land-photos').remove([pt.photo_path]);
+      await run(sb.from('land_points').delete().eq('id', id));
+    },
+    async replaceCorners(landId, corners) {
+      const owner_id = await uid();
+      await run(sb.from('land_points').delete().eq('land_id', landId).eq('kind', 'corner'));
+      if (corners.length) await run(sb.from('land_points').insert(corners.map((c) => ({ ...c, land_id: landId, kind: 'corner', owner_id }))));
+    },
+
+    // ---- poultry
+    async listHouses() {
+      const id = await uid();
+      return run(sb.from('poultry_houses').select('*').eq('owner_id', id).order('created_at', { ascending: false })) as Promise<PoultryHouse[]>;
+    },
+    async getHouse(id) {
+      return run(sb.from('poultry_houses').select('*').eq('id', id).maybeSingle()) as Promise<PoultryHouse | null>;
+    },
+    async createHouse(input) {
+      const owner_id = await uid();
+      return run(sb.from('poultry_houses').insert({ ...input, owner_id }).select('*').single()) as Promise<PoultryHouse>;
+    },
+    async deleteHouse(id) {
+      await run(sb.from('poultry_houses').delete().eq('id', id));
+    },
+    async listPoultryLogs(houseId, days = 60) {
+      return run(sb.from('poultry_logs').select('*').eq('house_id', houseId).order('log_date', { ascending: false }).limit(days)) as Promise<PoultryLog[]>;
+    },
+    async savePoultryLog(input) {
+      const owner_id = await uid();
+      await run(sb.from('poultry_logs').upsert({ ...input, owner_id }, { onConflict: 'house_id,log_date' }));
+    },
+    async listHatchBatches() {
+      const id = await uid();
+      return run(sb.from('hatch_batches').select('*').eq('owner_id', id).order('set_on', { ascending: false })) as Promise<HatchBatch[]>;
+    },
+    async getHatchBatch(id) {
+      return run(sb.from('hatch_batches').select('*').eq('id', id).maybeSingle()) as Promise<HatchBatch | null>;
+    },
+    async createHatchBatch(input) {
+      const owner_id = await uid();
+      return run(sb.from('hatch_batches').insert({ ...input, owner_id }).select('*').single()) as Promise<HatchBatch>;
+    },
+    async updateHatchBatch(id, patch) {
+      await run(sb.from('hatch_batches').update(patch).eq('id', id));
+    },
+    async deleteHatchBatch(id) {
+      await run(sb.from('hatch_batches').delete().eq('id', id));
+    },
+
+    async listAnimals() {
+      const id = await uid();
+      return run(sb.from('animals').select('*').eq('owner_id', id).order('created_at', { ascending: false })) as Promise<Animal[]>;
+    },
+    async getAnimal(id) {
+      return run(sb.from('animals').select('*').eq('id', id).maybeSingle()) as Promise<Animal | null>;
+    },
+    async createAnimal(input) {
+      const owner_id = await uid();
+      return run(sb.from('animals').insert({ ...input, owner_id }).select('*').single()) as Promise<Animal>;
+    },
+    async setAnimalIsolated(id, isolated) {
+      await run(sb.from('animals').update({ isolated }).eq('id', id));
+    },
+    async deleteAnimal(id) {
+      await run(sb.from('animals').delete().eq('id', id));
+    },
+    async listAnimalEvents(animalId) {
+      return run(sb.from('animal_events').select('*').eq('animal_id', animalId).order('created_at', { ascending: false })) as Promise<AnimalEvent[]>;
+    },
+    async addAnimalEvent(input) {
+      const created_by = await uid();
+      return run(sb.from('animal_events').insert({ ...input, created_by }).select('*').single()) as Promise<AnimalEvent>;
+    },
+
+    async listRequests() {
+      return run(sb.from('service_requests').select('*').order('created_at', { ascending: false }).limit(200)) as Promise<ServiceRequest[]>;
+    },
+    async getRequest(id) {
+      return run(sb.from('service_requests').select('*').eq('id', id).maybeSingle()) as Promise<ServiceRequest | null>;
+    },
+    async createRequest(input) {
+      const requester_id = await uid();
+      const me = (await run(sb.from('profiles').select('governorate, village').eq('id', requester_id).single())) as Pick<Profile, 'governorate' | 'village'>;
+      return run(
+        sb.from('service_requests')
+          .insert({ ...input, requester_id, governorate: me.governorate, village: me.village })
+          .select('*').single(),
+      ) as Promise<ServiceRequest>;
+    },
+    async acceptRequest(id) { await run(sb.rpc('accept_request', { p_request_id: id })); },
+    async closeRequest(id) { await run(sb.rpc('close_request', { p_request_id: id })); },
+    async cancelRequest(id) { await run(sb.rpc('cancel_request', { p_request_id: id })); },
+    async rateRequest(id, rating) { await run(sb.rpc('rate_request', { p_request_id: id, p_rating: rating })); },
+    async requestContact(id) {
+      const rows = (await run(sb.rpc('request_contact', { p_request_id: id }))) as Contact[];
+      return rows?.[0] ?? null;
+    },
+    async listMessages(requestId) {
+      return run(sb.from('request_messages').select('*').eq('request_id', requestId).order('created_at')) as Promise<Message[]>;
+    },
+    async sendMessage(requestId, body) {
+      const sender_id = await uid();
+      await run(sb.from('request_messages').insert({ request_id: requestId, sender_id, body }));
+    },
+
+    async listBroadcasts() {
+      return run(sb.from('broadcasts').select('*').order('created_at', { ascending: false }).limit(20)) as Promise<Broadcast[]>;
+    },
+
+    async adminStats() { return run(sb.rpc('admin_stats')) as Promise<AdminStats>; },
+    async adminListUsers({ pendingOnly, search }) {
+      let q = sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(200);
+      if (pendingOnly) q = q.eq('verification_status', 'pending');
+      if (search?.trim()) {
+        const s = search.trim().replace(/[%,()]/g, '');
+        q = q.or(`full_name.ilike.%${s}%,phone.ilike.%${s}%`);
+      }
+      return run(q) as Promise<Profile[]>;
+    },
+    async adminSetVerification(userId, status, note) {
+      await run(sb.rpc('admin_set_verification', { p_user: userId, p_status: status, p_note: note ?? null }));
+    },
+    async adminSetSuspended(userId, suspended) {
+      await run(sb.rpc('admin_set_suspended', { p_user: userId, p_suspended: suspended }));
+    },
+    async adminCreateBroadcast(input) {
+      const author_id = await uid();
+      await run(sb.from('broadcasts').insert({ ...input, author_id }));
+    },
+    async adminAudit() {
+      return run(sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(100)) as Promise<AuditEntry[]>;
+    },
+  };
+}

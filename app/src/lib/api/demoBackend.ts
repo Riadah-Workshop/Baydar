@@ -1,0 +1,580 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { AuthListener, Backend } from './backend';
+import { AppError } from './types';
+import type {
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
+} from './types';
+
+/**
+ * Demo backend: local data on this device only, for trying Baydar without a
+ * server. It enforces the same rules as the database (roles, ownership,
+ * first-to-accept, protected fields) so the trial behaves like the real app.
+ * Verification code for every SMS in demo mode: 123456.
+ */
+export const DEMO_CODE = '123456';
+export const DEMO_PASSWORD = 'Baydar#2026';
+const KEY = 'baydar-demo-v3';
+
+type UserRec = { id: string; phone: string; pw: string; profile: Profile };
+type DB = {
+  users: UserRec[];
+  lands: Land[];
+  animals: Animal[];
+  events: AnimalEvent[];
+  requests: ServiceRequest[];
+  messages: Message[];
+  broadcasts: Broadcast[];
+  audit: AuditEntry[];
+  vdocs: { user_id: string; licence: string }[];
+  houses: PoultryHouse[];
+  plogs: PoultryLog[];
+  batches: HatchBatch[];
+  points: LandPoint[];
+  session: string | null;
+  pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
+  failed: Record<string, { count: number; until: number }>;
+};
+
+// Not a real password hash: demo data never leaves the device. The real app
+// relies on Supabase Auth (bcrypt) and never stores passwords on the phone.
+function weakHash(s: string) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return 'd' + (h >>> 0).toString(16);
+}
+const now = () => new Date().toISOString();
+const uuid = () =>
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
+
+function profile(id: string, phone: string, p: Partial<Profile>): Profile {
+  return {
+    id, phone, full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
+    verification_status: 'none', farms: false, raises_livestock: false, keeps_poultry: false, available: true, suspended: false,
+    created_at: daysAgo(30), ...p,
+  };
+}
+
+function seed(): DB {
+  const farmer = 'demo-farmer', vet = 'demo-vet', agro = 'demo-agro', admin = 'demo-admin', vet2 = 'demo-vet2', poul = 'demo-poultry';
+  const pw = weakHash(DEMO_PASSWORD);
+  const users: UserRec[] = [
+    { id: farmer, phone: '963911111111', pw, profile: profile(farmer, '963911111111', { full_name: 'أبو محمد', village: 'تل تمر', farms: true, raises_livestock: true }) },
+    { id: vet, phone: '963933333333', pw, profile: profile(vet, '963933333333', { full_name: 'د. سامر', village: 'الحسكة', role: 'vet', verification_status: 'verified' }) },
+    { id: agro, phone: '963944444444', pw, profile: profile(agro, '963944444444', { full_name: 'م. ليلى', village: 'القامشلي', role: 'agronomist', verification_status: 'verified' }) },
+    { id: vet2, phone: '963955555555', pw, profile: profile(vet2, '963955555555', { full_name: 'د. نزار', role: 'vet', verification_status: 'pending', governorate: 'حلب' }) },
+    { id: poul, phone: '963922222222', pw, profile: profile(poul, '963922222222', { full_name: 'أبو خالد', governorate: 'حماة', village: 'السلمية', keeps_poultry: true }) },
+    { id: admin, phone: '963900000000', pw, profile: profile(admin, '963900000000', { full_name: 'مدير بيدر', role: 'admin', governorate: null }) },
+  ];
+  const land: Land = {
+    id: 'land-1', owner_id: farmer, name: 'حقل تل تمر', governorate: 'الحسكة', village: 'تل تمر', area_dunam: 40,
+    irrigation: 'rainfed', stability_zone: 2, soil_ph: 7.8, soil_ec: 2.1, organic_matter: 1.2, texture: 'clay',
+    previous_crops: ['wheat'], latitude: 36.652, longitude: 40.372, created_at: daysAgo(20),
+  };
+  const grove: Land = {
+    id: 'land-2', owner_id: farmer, name: 'كرم الزيتون الجديد', governorate: 'ريف دمشق', village: 'الزبداني', area_dunam: 12,
+    irrigation: 'well', stability_zone: 1, soil_ph: 7.6, soil_ec: 0.9, organic_matter: 1.8, texture: 'loam',
+    previous_crops: [], latitude: 33.7255, longitude: 36.0915, created_at: daysAgo(5),
+  };
+  // Corners walked with GPS (demo). Two spots with notes; photos are added by the user.
+  const pt = (id: string, land: string, kind: LandPoint['kind'], seq: number, lat: number, lon: number, note: string | null = null): LandPoint => ({
+    id, land_id: land, owner_id: farmer, kind, seq, latitude: lat, longitude: lon, altitude_m: null, accuracy_m: 4, note, photo_path: null, created_at: daysAgo(4),
+  });
+  const points: LandPoint[] = [
+    pt('lp-1', 'land-2', 'corner', 0, 33.72505, 36.09075), pt('lp-2', 'land-2', 'corner', 1, 33.72545, 36.09210),
+    pt('lp-3', 'land-2', 'corner', 2, 33.72620, 36.09190), pt('lp-4', 'land-2', 'corner', 3, 33.72590, 36.09050),
+    pt('lp-5', 'land-2', 'water', 10, 33.72530, 36.09110, 'البئر'), pt('lp-6', 'land-2', 'rock', 11, 33.72600, 36.09160, 'صخور ظاهرة'),
+    pt('lp-7', 'land-1', 'corner', 0, 36.6510, 40.3705), pt('lp-8', 'land-1', 'corner', 1, 36.6512, 40.3733),
+    pt('lp-9', 'land-1', 'corner', 2, 36.6526, 40.3732), pt('lp-10', 'land-1', 'corner', 3, 36.6525, 40.3704),
+  ];
+  const mk = (id: string, species: Animal['species'], tag: string, breed: string, sex: Animal['sex'], age: number, head = 1): Animal => ({
+    id, owner_id: farmer, species, tag, breed, sex, birth_date: null, age_estimate_months: age, head_count: head,
+    isolated: false, notes: null, created_at: daysAgo(15),
+  });
+  const animals = [
+    mk('an-1', 'sheep', 'SY-0214', 'عواس', 'female', 24),
+    mk('an-2', 'sheep', 'SY-0187', 'عواس', 'female', 36),
+    mk('an-3', 'sheep', 'SY-0031', 'عواس', 'male', 18),
+    mk('an-4', 'cattle', 'BQ-031', 'شامي', 'female', 60),
+    mk('an-5', 'poultry', 'قن 1', 'بياض', 'group', 7, 25),
+    mk('an-6', 'cattle', 'BQ-044', 'هولشتاين فريزيان (الهولندية)', 'female', 48),
+  ];
+  const events: AnimalEvent[] = [
+    { id: 'ev-1', animal_id: 'an-1', kind: 'vaccination', title: 'طاعون المجترات الصغيرة (PPR)', details: null, withdrawal_days: null, occurred_on: '2026-04-12', due_on: null, created_by: farmer, created_at: daysAgo(240) },
+    { id: 'ev-2', animal_id: 'an-1', kind: 'vaccination', title: 'التسمم المعوي', details: null, withdrawal_days: null, occurred_on: '2026-04-12', due_on: null, created_by: farmer, created_at: daysAgo(240) },
+    { id: 'ev-3', animal_id: 'an-6', kind: 'birth', title: 'ولادة عجلة', details: null, withdrawal_days: null, occurred_on: daysAgo(55).slice(0, 10), due_on: null, created_by: farmer, created_at: daysAgo(55) },
+    ...[0, 1, 2, 3, 4, 5, 6].map((i): AnimalEvent => {
+      const kg = [24.5, 25, 23.8, 24.2, 22.9, 23.5, 24][i];
+      return { id: `ev-m${i}`, animal_id: 'an-6', kind: 'milk', title: `${kg} كغ`, details: String(kg), withdrawal_days: null, occurred_on: daysAgo(i).slice(0, 10), due_on: null, created_by: farmer, created_at: daysAgo(i) };
+    }),
+  ];
+  const houses: PoultryHouse[] = [
+    { id: 'ph-1', owner_id: poul, name: 'العنبر 1', purpose: 'layers', system: 'cage', ventilation: 'tunnel', breed: 'هاي لاين براون',
+      birds_placed: 12000, placed_on: daysAgo(15 * 7).slice(0, 10), age_at_placement_weeks: 17, length_m: 90, width_m: 12,
+      governorate: 'حماة', notes: null, created_at: daysAgo(105) },
+    { id: 'ph-2', owner_id: poul, name: 'عنبر الأمهات', purpose: 'breeders', system: 'floor', ventilation: 'fans', breed: 'أمهات لوهمان براون',
+      birds_placed: 3000, placed_on: daysAgo(40 * 7).slice(0, 10), age_at_placement_weeks: 20, length_m: 60, width_m: 10,
+      governorate: 'حماة', notes: 'ومعها 300 ديك', created_at: daysAgo(280) },
+  ];
+  const plogs: PoultryLog[] = [];
+  for (let i = 1; i <= 30; i++) {
+    // A small, believable dip in the last days so the advice has something to say.
+    const dip = i <= 3 ? 0.05 : 0;
+    const alive1 = 12000 - 3 * (120 - i);
+    plogs.push({ id: `pl-1-${i}`, house_id: 'ph-1', owner_id: poul, log_date: daysAgo(i).slice(0, 10), eggs: Math.round(alive1 * (0.93 - dip + ((i * 7) % 5) / 500)),
+      broken: 95 + (i % 4) * 10, deaths: 2 + (i % 3) + (i <= 3 ? 4 : 0), feed_kg: 1340 - (i <= 3 ? 60 : 0), water_l: i === 1 ? 2150 : 2700, note: null, created_at: daysAgo(i) });
+    const alive2 = 3000 - (300 - i) * 0.15;
+    plogs.push({ id: `pl-2-${i}`, house_id: 'ph-2', owner_id: poul, log_date: daysAgo(i).slice(0, 10), eggs: Math.round(alive2 * (0.83 + ((i * 3) % 4) / 400)),
+      broken: 25 + (i % 3) * 4, deaths: i % 3 === 0 ? 1 : 0, feed_kg: 390, water_l: 800, note: null, created_at: daysAgo(i) });
+  }
+  const batches: HatchBatch[] = [
+    { id: 'hb-1', owner_id: poul, name: 'دفعة 14', source_house_id: 'ph-2', set_on: daysAgo(12).slice(0, 10), eggs_set: 4800, infertile: 380, hatched: null, status: 'incubating', notes: null, created_at: daysAgo(12) },
+    { id: 'hb-2', owner_id: poul, name: 'دفعة 13', source_house_id: 'ph-2', set_on: daysAgo(40).slice(0, 10), eggs_set: 4800, infertile: 520, hatched: 3700, status: 'done', notes: null, created_at: daysAgo(40) },
+  ];
+  const requests: ServiceRequest[] = [
+    { id: 'rq-1', requester_id: farmer, kind: 'vet', urgent: true, animal_id: 'an-1', land_id: null,
+      description: 'حرارة مرتفعة وقلة أكل منذ يومين، مع سعال خفيف.', governorate: 'الحسكة', village: 'تل تمر',
+      status: 'open', assignee_id: null, accepted_at: null, closed_at: null, rating: null, created_at: daysAgo(0.01) },
+  ];
+  const broadcasts: Broadcast[] = [
+    { id: 'bc-1', governorate: 'الحسكة', title: 'موسم زراعة الشعير', body: 'أكمل زراعة الشعير البعلي قبل نهاية كانون الأول، وتابع بطاقة الطقس لاختيار يوم قبل المطر.', audience: 'farmers', created_at: daysAgo(1) },
+    { id: 'bc-2', governorate: null, title: 'تذكير: الجرعة المعززة للحمى القلاعية', body: 'موعدها تشرين الأول – تشرين الثاني. راجع طبيبك البيطري.', audience: 'livestock', created_at: daysAgo(3) },
+  ];
+  return {
+    users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points,
+    session: null, pendingSignups: {}, failed: {},
+  };
+}
+
+export function createDemoBackend(): Backend {
+  let db: DB | null = null;
+  const listeners = new Set<AuthListener>();
+
+  const load = async (): Promise<DB> => {
+    if (db) return db;
+    try {
+      const raw = await AsyncStorage.getItem(KEY);
+      db = raw ? (JSON.parse(raw) as DB) : seed();
+    } catch {
+      db = seed();
+    }
+    return db;
+  };
+  const save = async () => {
+    // Storage can be unavailable (private mode, sandboxed frames): keep working in memory.
+    try { if (db) await AsyncStorage.setItem(KEY, JSON.stringify(db)); } catch { /* memory only */ }
+  };
+  const emit = () => listeners.forEach((l) => l(db?.session ?? null));
+  const delay = () => new Promise((r) => setTimeout(r, 250));
+  const audit = (d: DB, action: string, entity: string, entity_id: string | null) =>
+    d.audit.unshift({ id: d.audit.length + 1, actor_id: d.session, action, entity, entity_id, created_at: now() });
+
+  const me = async () => {
+    const d = await load();
+    const u = d.users.find((x) => x.id === d.session);
+    if (!u) throw new AppError('انتهت الجلسة. سجّل الدخول مرة أخرى.', 'no_session');
+    if (u.profile.suspended) throw new AppError('تم إيقاف حسابك. تواصل مع إدارة بيدر.', 'suspended');
+    return { d, u, p: u.profile };
+  };
+  const isAdmin = (p: Profile) => p.role === 'admin' && !p.suspended;
+  const isVerifiedPro = (p: Profile, kind: 'vet' | 'agronomist') =>
+    p.role === kind && p.verification_status === 'verified' && !p.suspended;
+  const canSee = (p: Profile, r: ServiceRequest) =>
+    r.requester_id === p.id || r.assignee_id === p.id || isAdmin(p) ||
+    (r.status === 'open' && isVerifiedPro(p, r.kind) && (!r.governorate || r.governorate === p.governorate));
+  const proSeesAnimal = (d: DB, p: Profile, animalId: string) =>
+    d.requests.some((r) => r.animal_id === animalId && r.assignee_id === p.id && (r.status === 'accepted' || r.status === 'closed'));
+  const proSeesLand = (d: DB, p: Profile, landId: string) =>
+    d.requests.some((r) => r.land_id === landId && r.assignee_id === p.id && (r.status === 'accepted' || r.status === 'closed'));
+
+  const checkLock = (d: DB, phone: string) => {
+    const f = d.failed[phone];
+    if (f && f.until > Date.now()) {
+      throw new AppError('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.', 'rate_limited');
+    }
+  };
+  const fail = (d: DB, phone: string) => {
+    const f = d.failed[phone] ?? { count: 0, until: 0 };
+    f.count += 1;
+    if (f.count >= 5) { f.until = Date.now() + 60_000; f.count = 0; }
+    d.failed[phone] = f;
+  };
+
+  return {
+    mode: 'demo',
+
+    async currentUserId() { return (await load()).session; },
+    onAuthChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+
+    async signUp(phone, password, meta) {
+      await delay();
+      const d = await load();
+      if (d.users.some((u) => u.phone === phone)) throw new AppError('هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
+      d.pendingSignups[phone] = { pw: weakHash(password), meta };
+      await save();
+    },
+    async verifySignUp(phone, code) {
+      await delay();
+      const d = await load();
+      const pending = d.pendingSignups[phone];
+      if (!pending || code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+      const id = uuid();
+      const m = pending.meta;
+      const role = m.role;
+      const farms = role === 'member' && !m.farms && !m.raises_livestock && !m.keeps_poultry ? true : m.farms;
+      d.users.push({
+        id, phone, pw: pending.pw,
+        profile: profile(id, phone, {
+          full_name: m.full_name, governorate: m.governorate, village: m.village ?? null, role,
+          verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
+          created_at: now(),
+        }),
+      });
+      delete d.pendingSignups[phone];
+      d.session = id;
+      audit(d, 'signup', 'profile', id);
+      await save(); emit();
+    },
+    async resendSignUpCode() { await delay(); },
+    async signIn(phone, password) {
+      await delay();
+      const d = await load();
+      checkLock(d, phone);
+      const u = d.users.find((x) => x.phone === phone);
+      if (!u || u.pw !== weakHash(password)) {
+        fail(d, phone); await save();
+        throw new AppError('رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
+      }
+      delete d.failed[phone];
+      d.session = u.id;
+      await save(); emit();
+    },
+    async requestPasswordReset() { await delay(); /* same answer for any number */ },
+    async verifyResetCode(phone, code) {
+      await delay();
+      const d = await load();
+      const u = d.users.find((x) => x.phone === phone);
+      if (!u || code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+      d.session = u.id;
+      await save(); emit();
+    },
+    async setNewPassword(password) {
+      const { d, u } = await me();
+      if (u.pw === weakHash(password)) throw new AppError('كلمة السر الجديدة يجب أن تختلف عن القديمة.', 'same_password');
+      u.pw = weakHash(password);
+      audit(d, 'password_changed', 'profile', u.id);
+      await save();
+    },
+    async changePassword(phone, current, next) {
+      const { d, u } = await me();
+      if (u.phone !== phone || u.pw !== weakHash(current)) throw new AppError('كلمة السر الحالية غير صحيحة.', 'invalid_credentials');
+      u.pw = weakHash(next);
+      audit(d, 'password_changed', 'profile', u.id);
+      await save();
+    },
+    async signOut() { const d = await load(); d.session = null; await save(); emit(); },
+    async deleteAccount() {
+      const { d, u } = await me();
+      const id = u.id;
+      d.users = d.users.filter((x) => x.id !== id);
+      const myAnimals = new Set(d.animals.filter((a) => a.owner_id === id).map((a) => a.id));
+      d.lands = d.lands.filter((x) => x.owner_id !== id);
+      d.points = d.points.filter((x) => x.owner_id !== id);
+      d.houses = d.houses.filter((x) => x.owner_id !== id);
+      d.plogs = d.plogs.filter((x) => x.owner_id !== id);
+      d.batches = d.batches.filter((x) => x.owner_id !== id);
+      d.animals = d.animals.filter((x) => x.owner_id !== id);
+      d.events = d.events.filter((x) => !myAnimals.has(x.animal_id));
+      d.requests = d.requests.filter((x) => x.requester_id !== id).map((r) => (r.assignee_id === id ? { ...r, assignee_id: null } : r));
+      d.session = null;
+      audit(d, 'account_deleted', 'profile', id);
+      await save(); emit();
+    },
+
+    async getMyProfile() {
+      const d = await load();
+      return d.users.find((x) => x.id === d.session)?.profile ?? null;
+    },
+    async updateMyProfile(patch) {
+      const { u } = await me();
+      const next = { ...u.profile, ...patch };
+      if (next.role === 'member' && !next.farms && !next.raises_livestock && !next.keeps_poultry) throw new AppError('اختر نشاطاً واحداً على الأقل.', 'invalid');
+      u.profile = next;
+      await save();
+      return next;
+    },
+    async requestVerification(licence) {
+      const { d, u } = await me();
+      d.vdocs.push({ user_id: u.id, licence });
+      await save();
+    },
+
+    async listLands() { const { d, p } = await me(); return d.lands.filter((l) => l.owner_id === p.id); },
+    async getLand(id) {
+      const { d, p } = await me();
+      const l = d.lands.find((x) => x.id === id);
+      return l && (l.owner_id === p.id || proSeesLand(d, p, id) || isAdmin(p)) ? l : null;
+    },
+    async createLand(input) {
+      const { d, p } = await me();
+      const l: Land = { ...input, id: uuid(), owner_id: p.id, created_at: now() };
+      d.lands.unshift(l); await save(); return l;
+    },
+    async deleteLand(id) {
+      const { d, p } = await me();
+      if (!d.lands.some((l) => l.id === id && l.owner_id === p.id)) return;
+      d.lands = d.lands.filter((l) => l.id !== id); d.points = d.points.filter((x) => x.land_id !== id); await save();
+    },
+    async setLandLocation(id, lat, lon) {
+      const { d, p } = await me();
+      const l = d.lands.find((x) => x.id === id && x.owner_id === p.id);
+      if (!l) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      l.latitude = lat; l.longitude = lon; await save();
+    },
+    async listLandPoints(landId) {
+      const { d, p } = await me();
+      const l = d.lands.find((x) => x.id === landId);
+      if (!l || !(l.owner_id === p.id || proSeesLand(d, p, landId) || isAdmin(p))) return [];
+      return d.points.filter((x) => x.land_id === landId).sort((a, b) => a.seq - b.seq).map((x) => ({ ...x, photo_url: x.photo_path }));
+    },
+    async addLandPoint(input, photo) {
+      const { d, p } = await me();
+      if (!d.lands.some((l) => l.id === input.land_id && l.owner_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      // Demo keeps a small JPEG inline on this device; the real app uploads it to private storage.
+      const photo_path = photo ? (photo.base64 ? `data:image/jpeg;base64,${photo.base64}` : photo.uri) : null;
+      const pt: LandPoint = { ...input, id: uuid(), owner_id: p.id, photo_path, created_at: now() };
+      d.points.push(pt); await save(); return { ...pt, photo_url: photo_path };
+    },
+    async deleteLandPoint(id) { const { d, p } = await me(); d.points = d.points.filter((x) => !(x.id === id && x.owner_id === p.id)); await save(); },
+    async replaceCorners(landId, corners) {
+      const { d, p } = await me();
+      if (!d.lands.some((l) => l.id === landId && l.owner_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.points = d.points.filter((x) => !(x.land_id === landId && x.kind === 'corner'));
+      corners.forEach((c) => d.points.push({ ...c, land_id: landId, kind: 'corner', id: uuid(), owner_id: p.id, note: c.note ?? null, photo_path: null, created_at: now() }));
+      await save();
+    },
+
+    async listAnimals() { const { d, p } = await me(); return d.animals.filter((a) => a.owner_id === p.id); },
+    async getAnimal(id) {
+      const { d, p } = await me();
+      const a = d.animals.find((x) => x.id === id);
+      return a && (a.owner_id === p.id || proSeesAnimal(d, p, id) || isAdmin(p)) ? a : null;
+    },
+    async createAnimal(input) {
+      const { d, p } = await me();
+      if (d.animals.some((a) => a.owner_id === p.id && a.tag === input.tag)) throw new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
+      const a: Animal = { ...input, id: uuid(), owner_id: p.id, isolated: false, created_at: now() };
+      d.animals.unshift(a); await save(); return a;
+    },
+    async setAnimalIsolated(id, isolated) {
+      const { d, p } = await me();
+      const a = d.animals.find((x) => x.id === id && x.owner_id === p.id);
+      if (!a) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      a.isolated = isolated; await save();
+    },
+    async deleteAnimal(id) { const { d, p } = await me(); d.animals = d.animals.filter((a) => !(a.id === id && a.owner_id === p.id)); await save(); },
+    async listAnimalEvents(animalId) {
+      const { d, p } = await me();
+      const a = d.animals.find((x) => x.id === animalId);
+      if (!a || !(a.owner_id === p.id || proSeesAnimal(d, p, animalId) || isAdmin(p))) return [];
+      return d.events.filter((e) => e.animal_id === animalId).sort((x, y) => y.created_at.localeCompare(x.created_at));
+    },
+    async addAnimalEvent(input) {
+      const { d, p } = await me();
+      const a = d.animals.find((x) => x.id === input.animal_id);
+      const allowed = a && (a.owner_id === p.id || ((input.kind === 'treatment' || input.kind === 'vaccination') && proSeesAnimal(d, p, a.id)));
+      if (!allowed) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const e: AnimalEvent = { ...input, id: uuid(), created_by: p.id, created_at: now() };
+      d.events.unshift(e); await save(); return e;
+    },
+
+    async listRequests() { const { d, p } = await me(); return d.requests.filter((r) => canSee(p, r)); },
+    async getRequest(id) { const { d, p } = await me(); const r = d.requests.find((x) => x.id === id); return r && canSee(p, r) ? r : null; },
+    async createRequest(input) {
+      const { d, p } = await me();
+      if (input.animal_id && !d.animals.some((a) => a.id === input.animal_id && a.owner_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const r: ServiceRequest = {
+        ...input, id: uuid(), requester_id: p.id, governorate: p.governorate, village: p.village, status: 'open',
+        assignee_id: null, accepted_at: null, closed_at: null, rating: null, created_at: now(),
+      };
+      d.requests.unshift(r); await save(); return r;
+    },
+    async acceptRequest(id) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === id);
+      if (!r) throw new AppError('الطلب غير موجود.', 'not_found');
+      if (!isVerifiedPro(p, r.kind) || r.requester_id === p.id) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (r.status !== 'open') throw new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
+      r.status = 'accepted'; r.assignee_id = p.id; r.accepted_at = now();
+      audit(d, 'accept_request', 'service_request', id);
+      await save();
+    },
+    async closeRequest(id) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === id && (x.assignee_id === p.id || x.requester_id === p.id) && x.status === 'accepted');
+      if (!r) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      r.status = 'closed'; r.closed_at = now(); await save();
+    },
+    async cancelRequest(id) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === id && x.requester_id === p.id && x.status === 'open');
+      if (!r) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      r.status = 'cancelled'; r.closed_at = now(); await save();
+    },
+    async rateRequest(id, rating) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === id && x.requester_id === p.id && x.status === 'closed');
+      if (!r) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      r.rating = Math.max(1, Math.min(5, Math.round(rating))); await save();
+    },
+    async requestContact(id) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === id);
+      if (!r || !(r.status === 'accepted' || r.status === 'closed')) return null;
+      if (r.requester_id !== p.id && r.assignee_id !== p.id) return null;
+      const otherId = r.requester_id === p.id ? r.assignee_id : r.requester_id;
+      const o = d.users.find((x) => x.id === otherId);
+      return o ? { full_name: o.profile.full_name, phone: o.phone } : null;
+    },
+    async listMessages(requestId) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === requestId);
+      if (!r || !(r.requester_id === p.id || r.assignee_id === p.id || isAdmin(p))) return [];
+      return d.messages.filter((m) => m.request_id === requestId);
+    },
+    async sendMessage(requestId, body) {
+      const { d, p } = await me();
+      const r = d.requests.find((x) => x.id === requestId);
+      if (!r || r.status !== 'accepted' || !(r.requester_id === p.id || r.assignee_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.messages.push({ id: uuid(), request_id: requestId, sender_id: p.id, body: body.slice(0, 2000), created_at: now() });
+      await save();
+    },
+
+    // ---- poultry: owner only (admins read), same as the database rules
+    async listHouses() { const { d, p } = await me(); return d.houses.filter((h) => h.owner_id === p.id); },
+    async getHouse(id) {
+      const { d, p } = await me();
+      const h = d.houses.find((x) => x.id === id);
+      return h && (h.owner_id === p.id || isAdmin(p)) ? h : null;
+    },
+    async createHouse(input) {
+      const { d, p } = await me();
+      if (!(input.birds_placed >= 1)) throw new AppError('اكتب عدد الطيور.', 'invalid');
+      const h: PoultryHouse = { ...input, id: uuid(), owner_id: p.id, created_at: now() };
+      d.houses.unshift(h); await save(); return h;
+    },
+    async deleteHouse(id) {
+      const { d, p } = await me();
+      if (!d.houses.some((h) => h.id === id && h.owner_id === p.id)) return;
+      d.houses = d.houses.filter((h) => h.id !== id);
+      d.plogs = d.plogs.filter((l) => l.house_id !== id);
+      d.batches.forEach((b) => { if (b.source_house_id === id) b.source_house_id = null; });
+      await save();
+    },
+    async listPoultryLogs(houseId, days = 60) {
+      const { d, p } = await me();
+      const h = d.houses.find((x) => x.id === houseId);
+      if (!h || !(h.owner_id === p.id || isAdmin(p))) return [];
+      return d.plogs.filter((l) => l.house_id === houseId).sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, days);
+    },
+    async savePoultryLog(input) {
+      const { d, p } = await me();
+      const h = d.houses.find((x) => x.id === input.house_id && x.owner_id === p.id);
+      if (!h) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (input.broken > input.eggs) throw new AppError('عدد المكسور أكبر من عدد البيض.', 'invalid');
+      const old = d.plogs.find((l) => l.house_id === input.house_id && l.log_date === input.log_date);
+      if (old) Object.assign(old, input);
+      else d.plogs.push({ ...input, id: uuid(), owner_id: p.id, created_at: now() });
+      await save();
+    },
+    async listHatchBatches() { const { d, p } = await me(); return d.batches.filter((b) => b.owner_id === p.id).sort((a, b) => b.set_on.localeCompare(a.set_on)); },
+    async getHatchBatch(id) {
+      const { d, p } = await me();
+      const b = d.batches.find((x) => x.id === id);
+      return b && (b.owner_id === p.id || isAdmin(p)) ? b : null;
+    },
+    async createHatchBatch(input) {
+      const { d, p } = await me();
+      if (input.source_house_id && !d.houses.some((h) => h.id === input.source_house_id && h.owner_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const b: HatchBatch = { ...input, id: uuid(), owner_id: p.id, infertile: null, hatched: null, status: 'incubating', created_at: now() };
+      d.batches.unshift(b); await save(); return b;
+    },
+    async updateHatchBatch(id, patch) {
+      const { d, p } = await me();
+      const b = d.batches.find((x) => x.id === id && x.owner_id === p.id);
+      if (!b) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const next = { ...b, ...patch };
+      if (next.infertile != null && next.infertile > next.eggs_set) throw new AppError('عدد البيض غير المخصب أكبر من المحضون.', 'invalid');
+      if (next.hatched != null && next.hatched > next.eggs_set - (next.infertile ?? 0)) throw new AppError('عدد الفاقس أكبر من البيض المخصب.', 'invalid');
+      Object.assign(b, next); await save();
+    },
+    async deleteHatchBatch(id) { const { d, p } = await me(); d.batches = d.batches.filter((b) => !(b.id === id && b.owner_id === p.id)); await save(); },
+
+    async listBroadcasts() {
+      const { d, p } = await me();
+      return d.broadcasts.filter((b) => !b.governorate || b.governorate === p.governorate || isAdmin(p));
+    },
+
+    async adminStats(): Promise<AdminStats> {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const ps = d.users.map((u) => u.profile);
+      return {
+        users: ps.length,
+        farmers: ps.filter((x) => x.farms).length,
+        livestock: ps.filter((x) => x.raises_livestock).length,
+        poultry: ps.filter((x) => x.keeps_poultry).length,
+        birds: d.houses.reduce((s, h) => s + h.birds_placed, 0),
+        vets: ps.filter((x) => x.role === 'vet' && x.verification_status === 'verified').length,
+        agronomists: ps.filter((x) => x.role === 'agronomist' && x.verification_status === 'verified').length,
+        pending_verifications: ps.filter((x) => x.verification_status === 'pending').length,
+        open_requests: d.requests.filter((r) => r.status === 'open').length,
+        accepted_requests: d.requests.filter((r) => r.status === 'accepted').length,
+        closed_requests: d.requests.filter((r) => r.status === 'closed').length,
+        animals: d.animals.reduce((s, a) => s + a.head_count, 0),
+        lands: d.lands.length,
+      };
+    },
+    async adminListUsers({ pendingOnly, search }) {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      let list = d.users.map((u) => u.profile);
+      if (pendingOnly) list = list.filter((x) => x.verification_status === 'pending');
+      if (search?.trim()) list = list.filter((x) => x.full_name.includes(search.trim()) || (x.phone ?? '').includes(search.trim()));
+      return list;
+    },
+    async adminSetVerification(userId, status) {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const u = d.users.find((x) => x.id === userId);
+      if (u) { u.profile.verification_status = status; audit(d, 'admin_profile_change', 'profile', userId); }
+      await save();
+    },
+    async adminSetSuspended(userId, suspended) {
+      const { d, p } = await me();
+      if (!isAdmin(p) || userId === p.id) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const u = d.users.find((x) => x.id === userId);
+      if (u) { u.profile.suspended = suspended; audit(d, 'admin_profile_change', 'profile', userId); }
+      await save();
+    },
+    async adminCreateBroadcast(input) {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.broadcasts.unshift({ ...input, id: uuid(), created_at: now() });
+      audit(d, 'broadcast', 'broadcast', null);
+      await save();
+    },
+    async adminAudit() {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      return d.audit.slice(0, 100);
+    },
+  };
+}
+
+export async function resetDemoData() {
+  try { await AsyncStorage.removeItem(KEY); } catch { /* ignore */ }
+}

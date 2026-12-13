@@ -1,0 +1,155 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Icon3D } from '../../components/Icon3D';
+import { Banner, Button, Card, Chip, Field, H1, H2, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
+import { GOVERNORATES } from '../../content/governorates';
+import { api, type SignUpMeta } from '../../lib/api';
+import { checkPassword } from '../../lib/password';
+import { COUNTRIES, normalizePhone } from '../../lib/phone';
+import { colors } from '../../lib/theme';
+import { errorText } from '../../lib/useLoad';
+
+type Who = 'member' | 'poultry' | 'vet' | 'agronomist' | 'seller';
+const WHO: { id: Who; title: string; sub: string }[] = [
+  { id: 'member', title: 'مزارع أو مربي مواشي', sub: 'أدير أرضي أو قطيعي' },
+  { id: 'poultry', title: 'صاحب مدجنة بياض أو فقاسة', sub: 'أتابع العنابر وإنتاج البيض والتفقيس' },
+  { id: 'vet', title: 'طبيب بيطري', sub: 'أستقبل طلبات المعالجة' },
+  { id: 'agronomist', title: 'مهندس زراعي', sub: 'أستقبل طلبات الاستشارة' },
+  { id: 'seller', title: 'بائع بذار وأعلاف ومستلزمات', sub: 'أعرض منتجاتي للمزارعين' },
+];
+
+export default function SignUp() {
+  const [step, setStep] = useState(1);
+  const [who, setWho] = useState<Who>('member');
+  const [farms, setFarms] = useState(true);
+  const [live, setLive] = useState(false);
+  const [poultry, setPoultry] = useState(false);
+  const [name, setName] = useState('');
+  const [gov, setGov] = useState('');
+  const [village, setVillage] = useState('');
+  const [country, setCountry] = useState(COUNTRIES[0]);
+  const [phone, setPhone] = useState('');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const e164 = normalizePhone(phone, country);
+
+  const next = () => {
+    setError(null);
+    if (step === 2 && who === 'member' && !farms && !live && !poultry) { setError('اختر نشاطاً واحداً على الأقل.'); return; }
+    if (step === 3) {
+      if (name.trim().length < 2) { setError('اكتب اسمك.'); return; }
+      if (!gov) { setError('اختر المحافظة.'); return; }
+    }
+    setStep(step === 1 && who !== 'member' ? 3 : step + 1);
+  };
+  const back = () => { setError(null); if (step === 1) router.back(); else setStep(step === 3 && who !== 'member' ? 1 : step - 1); };
+
+  const submit = async () => {
+    setError(null);
+    if (!e164) { setError('رقم الهاتف غير صحيح.'); return; }
+    const pc = checkPassword(pw, e164);
+    if (!pc.ok) { setError('كلمة السر: ' + pc.problems.join('، ')); return; }
+    if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
+    if (!agree) { setError('يجب الموافقة على سياسة الخصوصية وشروط الاستخدام.'); return; }
+    const meta: SignUpMeta = {
+      full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: who === 'poultry' ? 'member' : who,
+      farms: who === 'member' ? farms : false, raises_livestock: who === 'member' ? live : false,
+      keeps_poultry: who === 'poultry' || (who === 'member' && poultry),
+    };
+    setBusy(true);
+    try {
+      await api.signUp(e164, pw, meta);
+      router.push({ pathname: '/verify', params: { phone: e164 } });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Button title="→ رجوع" variant="ghost" onPress={back} />
+      <P small muted>إنشاء حساب · الخطوة {step} من 4</P>
+      {error ? <Banner tone="bad" text={error} /> : null}
+
+      {step === 1 && (
+        <>
+          <H1>من أنت؟</H1>
+          {WHO.map((w) => (
+            <Card key={w.id} onPress={() => setWho(w.id)} accessibilityLabel={w.title}
+              style={who === w.id ? { borderColor: colors.green, borderWidth: 2, backgroundColor: colors.greenTint } : undefined}>
+              <H2>{w.title}</H2>
+              <P small muted>{w.sub}</P>
+            </Card>
+          ))}
+          {who !== 'member' && who !== 'poultry' ? <P small muted>حسابات المختصين والبائعين تُراجع قبل التفعيل: سنطلب رقم ترخيصك بعد التسجيل.</P> : null}
+          <Button title="متابعة" onPress={next} />
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <H1>ماذا تعمل؟</H1>
+          <P muted>اختر كل ما ينطبق عليك. لن يظهر لك إلا ما تختاره، وتستطيع التغيير لاحقاً من حسابك.</P>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            {[
+              { on: farms, set: setFarms, icon: 'wheat' as const, t: 'أزرع أرضاً', s: 'قمح، شعير، زيتون…' },
+              { on: live, set: setLive, icon: 'sheep' as const, t: 'أربي مواشي', s: 'أغنام، أبقار، ماعز…' },
+              { on: poultry, set: setPoultry, icon: 'chicken' as const, t: 'مدجنة أو فقاسة', s: 'بياض، أمهات، تفقيس' },
+            ].map((x) => (
+              <Pressable key={x.t} accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} onPress={() => x.set(!x.on)}
+                style={{ flex: 1, minWidth: 140, minHeight: 170, borderRadius: 18, borderWidth: 3, borderColor: x.on ? colors.green : colors.line,
+                  backgroundColor: x.on ? colors.greenTint : colors.white, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12 }}>
+                <Icon3D name={x.icon} size={72} />
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>{x.t}</Text>
+                <Text style={{ fontSize: 12, color: colors.muted }}>{x.s}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Button title="متابعة" onPress={next} />
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          <H1>معلوماتك</H1>
+          <Field label="الاسم" value={name} onChangeText={setName} textContentType="name" autoComplete="name" maxLength={80} />
+          <P small>المحافظة</P>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => setGov(g.name)} />)}
+          </View>
+          <Field label="القرية أو البلدة (اختياري)" value={village} onChangeText={setVillage} maxLength={60} />
+          <P small muted>نستخدم المحافظة لإيصال طلبك إلى أقرب المختصين، ولا نعرض موقعك الدقيق لأحد.</P>
+          <Button title="متابعة" onPress={next} />
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <H1>رقم الهاتف وكلمة السر</H1>
+          <PhoneField value={phone} onChangeText={setPhone} country={country} onCountry={setCountry} />
+          <Field label="كلمة السر" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="password-new"
+            hint="8 أحرف أو أرقام على الأقل. جملة قصيرة تتذكرها أفضل من كلمة معقدة." />
+          <PasswordMeter password={pw} phone={e164} />
+          <Field label="أعد كتابة كلمة السر" value={pw2} onChangeText={setPw2} secure textContentType="newPassword"
+            error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)}
+            style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.green, backgroundColor: agree ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+              {agree ? <Text style={{ color: colors.white, fontWeight: '700' }}>✓</Text> : null}
+            </View>
+            <Text style={{ flex: 1, color: colors.inkSoft }}>أوافق على سياسة الخصوصية وشروط الاستخدام</Text>
+          </Pressable>
+          <Button title="أرسل رمز التحقق" onPress={submit} loading={busy} />
+          <P small muted>سيصلك رمز من 6 أرقام برسالة نصية لتأكيد أن الرقم لك.</P>
+        </>
+      )}
+    </Screen>
+  );
+}

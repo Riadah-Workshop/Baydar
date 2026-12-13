@@ -1,0 +1,78 @@
+import type {
+  AdminStats, Animal, AnimalEvent, AnimalEventInput, AnimalInput, AuditEntry, Broadcast, Contact,
+  Land, LandInput, Message, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
+} from './types';
+
+export type AuthListener = (userId: string | null) => void;
+
+/** One interface, two implementations: Supabase (real) and Demo (local). */
+export interface Backend {
+  readonly mode: 'supabase' | 'demo';
+  // --- auth
+  currentUserId(): Promise<string | null>;
+  onAuthChange(cb: AuthListener): () => void;
+  signUp(phone: string, password: string, meta: SignUpMeta): Promise<void>; // sends OTP
+  verifySignUp(phone: string, code: string): Promise<void>;
+  resendSignUpCode(phone: string): Promise<void>;
+  signIn(phone: string, password: string): Promise<void>;
+  requestPasswordReset(phone: string): Promise<void>; // sends OTP
+  verifyResetCode(phone: string, code: string): Promise<void>; // signs in temporarily
+  setNewPassword(password: string): Promise<void>;
+  changePassword(phone: string, current: string, next: string): Promise<void>;
+  signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
+  // --- profile
+  getMyProfile(): Promise<Profile | null>;
+  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available'>>): Promise<Profile>;
+  requestVerification(licenceNumber: string): Promise<void>;
+  // --- land
+  listLands(): Promise<Land[]>;
+  getLand(id: string): Promise<Land | null>;
+  createLand(input: LandInput): Promise<Land>;
+  deleteLand(id: string): Promise<void>;
+  setLandLocation(id: string, lat: number, lon: number): Promise<void>;
+  listLandPoints(landId: string): Promise<LandPoint[]>; // ordered by seq, photo_url resolved
+  addLandPoint(input: LandPointInput, photo?: PhotoInput | null): Promise<LandPoint>;
+  deleteLandPoint(id: string): Promise<void>;
+  replaceCorners(landId: string, corners: Omit<LandPointInput, 'land_id' | 'kind'>[]): Promise<void>; // drawn by dimensions
+  // --- animals
+  listAnimals(): Promise<Animal[]>;
+  getAnimal(id: string): Promise<Animal | null>;
+  createAnimal(input: AnimalInput): Promise<Animal>;
+  setAnimalIsolated(id: string, isolated: boolean): Promise<void>;
+  deleteAnimal(id: string): Promise<void>;
+  listAnimalEvents(animalId: string): Promise<AnimalEvent[]>;
+  addAnimalEvent(input: AnimalEventInput): Promise<AnimalEvent>;
+  // --- poultry
+  listHouses(): Promise<PoultryHouse[]>;
+  getHouse(id: string): Promise<PoultryHouse | null>;
+  createHouse(input: PoultryHouseInput): Promise<PoultryHouse>;
+  deleteHouse(id: string): Promise<void>;
+  listPoultryLogs(houseId: string, days?: number): Promise<PoultryLog[]>; // newest first
+  savePoultryLog(input: PoultryLogInput): Promise<void>; // one per house per day: saving again replaces it
+  listHatchBatches(): Promise<HatchBatch[]>;
+  getHatchBatch(id: string): Promise<HatchBatch | null>;
+  createHatchBatch(input: HatchBatchInput): Promise<HatchBatch>;
+  updateHatchBatch(id: string, patch: HatchBatchPatch): Promise<void>;
+  deleteHatchBatch(id: string): Promise<void>;
+  // --- requests
+  listRequests(): Promise<ServiceRequest[]>;
+  getRequest(id: string): Promise<ServiceRequest | null>;
+  createRequest(input: RequestInput): Promise<ServiceRequest>;
+  acceptRequest(id: string): Promise<void>;
+  closeRequest(id: string): Promise<void>;
+  cancelRequest(id: string): Promise<void>;
+  rateRequest(id: string, rating: number): Promise<void>;
+  requestContact(id: string): Promise<Contact | null>;
+  listMessages(requestId: string): Promise<Message[]>;
+  sendMessage(requestId: string, body: string): Promise<void>;
+  // --- broadcasts
+  listBroadcasts(): Promise<Broadcast[]>;
+  // --- admin
+  adminStats(): Promise<AdminStats>;
+  adminListUsers(filter: { pendingOnly?: boolean; search?: string }): Promise<Profile[]>;
+  adminSetVerification(userId: string, status: VerificationStatus, note?: string): Promise<void>;
+  adminSetSuspended(userId: string, suspended: boolean): Promise<void>;
+  adminCreateBroadcast(input: Pick<Broadcast, 'title' | 'body' | 'governorate' | 'audience'>): Promise<void>;
+  adminAudit(): Promise<AuditEntry[]>;
+}

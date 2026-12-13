@@ -1,0 +1,164 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { Icon3D } from '../../../components/Icon3D';
+import { Badge, Banner, Button, Card, Chip, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { MONTHS, seasonIndex } from '../../../content/crops';
+import { HOLSTEIN, VACCINES, ageLabel, expectedMilk, isHolstein, milkAdvice, speciesInfo } from '../../../content/livestock';
+import { toLatinDigits } from '../../../lib/phone';
+import { colors } from '../../../lib/theme';
+import { Confidence } from '../../../components/ui';
+import { api, type AnimalEventKind } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { confirmAsync } from '../../../lib/confirm';
+import { errorText, useLoad } from '../../../lib/useLoad';
+
+const KIND: Record<AnimalEventKind, string> = { vaccination: 'لقاح', treatment: 'علاج', birth: 'ولادة', weight: 'وزن', heat: 'شبق', milk: 'حليب', note: 'ملاحظة' };
+
+export default function AnimalDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { userId } = useAuth();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const a = await api.getAnimal(id!);
+    return a ? { a, events: await api.listAnimalEvents(a.id) } : null;
+  }, [id]);
+  const [kind, setKind] = useState<AnimalEventKind>('vaccination');
+  const [title, setTitle] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [milk, setMilk] = useState('');
+  const [showFacts, setShowFacts] = useState(false);
+  const month = seasonIndex();
+
+  if (loading && !data) return <Screen><Loading /></Screen>;
+  if (!data) return <Screen><Banner tone="bad" text={error ?? 'السجل غير موجود.'} /></Screen>;
+  const { a, events } = data;
+  const mine = a.owner_id === userId;
+  const info = speciesInfo(a.species);
+  const plan = VACCINES[a.species] ?? [];
+  const dairy = a.species === 'cattle' && isHolstein(a.breed);
+  const milkEvents = events.filter((e) => e.kind === 'milk' && e.details).slice(0, 7);
+  const milkAvg = milkEvents.length ? milkEvents.reduce((s, e) => s + Number(e.details), 0) / milkEvents.length : null;
+  const lastBirth = events.find((e) => e.kind === 'birth');
+  const dim = lastBirth ? Math.floor((Date.now() - Date.parse((lastBirth.occurred_on ?? lastBirth.created_at.slice(0, 10)) + 'T00:00:00')) / 864e5) : null;
+  const milkTip = milkAvg != null ? milkAdvice(milkAvg, dim) : null;
+  const addMilk = async () => {
+    const kg = parseFloat(toLatinDigits(milk).replace(',', '.'));
+    if (!Number.isFinite(kg) || kg <= 0 || kg > 80) { setErr('اكتب كمية الحليب بالكيلو، بين 0 و80.'); return; }
+    setBusy(true); setErr(null);
+    try {
+      await api.addAnimalEvent({ animal_id: a.id, kind: 'milk', title: `${kg} كغ`, details: String(kg), withdrawal_days: null, occurred_on: new Date().toISOString().slice(0, 10), due_on: null });
+      setMilk(''); await reload();
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+
+  const addEvent = async () => {
+    if (!title.trim()) { setErr('اكتب ما حدث، مثل اسم اللقاح.'); return; }
+    setBusy(true); setErr(null);
+    try {
+      await api.addAnimalEvent({ animal_id: a.id, kind, title: title.trim(), details: null, withdrawal_days: null, occurred_on: new Date().toISOString().slice(0, 10), due_on: null });
+      setTitle(''); await reload();
+    } catch (e) { setErr(errorText(e)); }
+    finally { setBusy(false); }
+  };
+  const toggleIsolate = async () => {
+    try { await api.setAnimalIsolated(a.id, !a.isolated); await reload(); } catch (e) { setErr(errorText(e)); }
+  };
+  const del = async () => {
+    if (!(await confirmAsync('حذف السجل', 'سيُحذف الحيوان وكل سجلاته.', 'احذف'))) return;
+    try { await api.deleteAnimal(a.id); router.back(); } catch (e) { setErr(errorText(e)); }
+  };
+
+  return (
+    <Screen>
+      <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
+      <Row><Icon3D name={info.icon} size={64} /><View style={{ flex: 1 }}><H1>{a.tag}</H1><P small>{info.name}{a.breed ? ` · ${a.breed}` : ''}</P></View></Row>
+      {err ? <Banner tone="bad" text={err} /> : null}
+      {a.isolated ? <Banner text="معزول عن القطيع: راقبه يومياً واستخدم أدوات منفصلة." /> : null}
+      <Card>
+        <P>العمر: {ageLabel(a.age_estimate_months)}{a.head_count > 1 ? ` · ${a.head_count} رأس` : ''}</P>
+        {info.gestationDays ? <P small muted>مدة الحمل نحو {info.gestationDays} يوماً</P> : null}
+        {info.incubationDays ? <P small muted>مدة التفريخ {info.incubationDays} يوماً</P> : null}
+      </Card>
+
+      {dairy ? (
+        <Card>
+          <H2>حليب هذه البقرة</H2>
+          {milkTip ? <Banner tone={milkTip.level === 'warn' ? 'warn' : 'good'} text={milkTip.text} /> : <P small muted>سجّل حليب كل يوم لنقارنه بالمتوقع لبقرة هولندية في مثل مرحلتها.</P>}
+          {milkEvents.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 90 }} accessibilityLabel={`آخر ${milkEvents.length} أيام من الحليب`}>
+              {[...milkEvents].reverse().map((e) => {
+                const kg = Number(e.details);
+                const exp = dim != null ? expectedMilk(dim) : null;
+                return (
+                  <View key={e.id} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+                    <Text style={{ fontSize: 11, color: colors.inkSoft }}>{kg}</Text>
+                    <View style={{ width: '100%', height: Math.max(4, (kg / 40) * 64), borderRadius: 4, backgroundColor: exp && kg < exp * 0.8 ? colors.wheat : colors.greenMid }} />
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+          {mine ? (
+            <Row>
+              <View style={{ flex: 1 }}><Field label="حليب اليوم (كغ)" value={milk} onChangeText={setMilk} keyboardType="decimal-pad" placeholder="مثال: 24" /></View>
+            </Row>
+          ) : null}
+          {mine ? <Button title="سجّل الحليب" variant="secondary" onPress={addMilk} loading={busy} /> : null}
+          <Button title={showFacts ? 'إخفاء دليل الأبقار الهولندية' : 'دليل الأبقار الهولندية: التغذية والتلقيح والصحة'} variant="ghost" onPress={() => setShowFacts(!showFacts)} />
+          {showFacts ? (
+            <View style={{ gap: 8 }}>
+              {HOLSTEIN.facts.map((f) => <P key={f.k} small><Text style={{ fontWeight: '700' }}>{f.k}: </Text>{f.v}</P>)}
+              <H2>التغذية</H2>
+              {HOLSTEIN.feeding.map((x) => <P key={x} small>• {x}</P>)}
+              <H2>الصحة</H2>
+              {HOLSTEIN.health.map((x) => <P key={x} small>• {x}</P>)}
+              <Confidence value={HOLSTEIN.confidence} source={HOLSTEIN.source} />
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {plan.length ? (
+        <Card>
+          <H2>جدول اللقاحات المقترح</H2>
+          {plan.map((v) => (
+            <Row key={v.name}>
+              <View style={{ flex: 1 }}><P small>{v.name}</P><P small muted>{v.note}</P></View>
+              {v.months.length === 0 ? <Badge label="حسب العمر" /> : v.months.includes(month) ? <Badge tone="warn" label={`موعده ${MONTHS[month]}`} /> : null}
+            </Row>
+          ))}
+          <P small muted>من برنامج التحصين في سوريا. نوع اللقاح وجرعته يحددهما الطبيب البيطري دائماً.</P>
+        </Card>
+      ) : <Banner text="جدول لقاحات هذا النوع قيد المراجعة مع الأطباء البيطريين. استشر طبيبك." />}
+
+      <Card>
+        <H2>السجل</H2>
+        {events.length === 0 ? <P small muted>لا سجلات بعد.</P> : events.map((e) => (
+          <View key={e.id} style={{ gap: 2 }}>
+            <Row><Badge label={KIND[e.kind]} /><P small>{e.title}</P></Row>
+            <P small muted>{e.occurred_on ?? e.created_at.slice(0, 10)}{e.withdrawal_days ? ` · فترة سحب ${e.withdrawal_days} يوم: لا يُباع الحليب أو اللحم خلالها` : ''}</P>
+            <Divider />
+          </View>
+        ))}
+        {mine ? (
+          <View style={{ gap: 8, marginTop: 6 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {(Object.keys(KIND) as AnimalEventKind[]).filter((k) => k !== 'milk').map((k) => <Chip key={k} label={KIND[k]} selected={kind === k} onPress={() => setKind(k)} />)}
+            </View>
+            <Field label="ماذا حدث؟" value={title} onChangeText={setTitle} maxLength={120} placeholder="مثال: لقاح الحمى القلاعية" />
+            <Button title="أضف إلى السجل" variant="secondary" onPress={addEvent} loading={busy} />
+          </View>
+        ) : null}
+      </Card>
+
+      {mine ? (
+        <>
+          <Button title="اطلب طبيباً بيطرياً" onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'vet', animal: a.id } })} />
+          <Button title={a.isolated ? 'أعده إلى القطيع' : 'اعزل هذا الحيوان'} variant="secondary" onPress={toggleIsolate} />
+          <Button title="حذف السجل" variant="danger" onPress={del} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
