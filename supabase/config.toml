@@ -42,6 +42,16 @@ max_frequency = "60s"
 963911111111 = "123456"
 963933333333 = "123456"
 
+# Codes are delivered by the send-otp function (WhatsApp first, SMS on a quick resend).
+# Hosted projects: Dashboard → Authentication → Hooks → Send SMS (see README).
+[auth.hook.send_sms]
+enabled = false
+uri = "http://host.docker.internal:54321/functions/v1/send-otp"
+secrets = "env(SEND_SMS_HOOK_SECRET)"
+
+[functions.send-otp]
+verify_jwt = false # called by Supabase Auth with a signed webhook, not a user token
+
 [auth.sms.twilio]
 enabled = false
 account_sid = "env(TWILIO_ACCOUNT_SID)"

@@ -62,11 +62,28 @@ jobs:
             supabase/migrations/20261213000300_weather_dairy_poultry.sql \
             supabase/migrations/20261213000400_land_scan.sql \
             supabase/migrations/20261213000500_close_anon_access.sql \
+            supabase/migrations/20261213000600_otp_channel.sql \
             supabase/tests/10_rls_tests.sql \
             supabase/tests/20_poultry_weather_tests.sql \
             supabase/tests/30_land_scan_tests.sql \
-            supabase/tests/40_anon_tests.sql; do
+            supabase/tests/40_anon_tests.sql \
+            supabase/tests/50_otp_channel_tests.sql; do
             echo "::group::$f"
             psql -q -v ON_ERROR_STOP=1 -f "$f"
             echo "::endgroup::"
           done
+
+  send-otp:
+    name: Code delivery function (Deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        run: deno check supabase/functions/send-otp/index.ts
+      - name: End-to-end test with fake WhatsApp and SMS servers
+        run: deno test --allow-net --allow-env --allow-run --allow-read supabase/functions/send-otp/hook_test.ts
+        env:
+          NO_PROXY: 127.0.0.1,localhost

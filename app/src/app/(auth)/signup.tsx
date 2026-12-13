@@ -147,7 +147,7 @@ export default function SignUp() {
             <Text style={{ flex: 1, color: colors.inkSoft }}>أوافق على سياسة الخصوصية وشروط الاستخدام</Text>
           </Pressable>
           <Button title="أرسل رمز التحقق" onPress={submit} loading={busy} />
-          <P small muted>سيصلك رمز من 6 أرقام برسالة نصية لتأكيد أن الرقم لك.</P>
+          <P small muted>سيصلك رمز من 6 أرقام على واتساب لتأكيد أن الرقم لك. إن لم يكن لديك واتساب، اطلبه برسالة نصية من الشاشة التالية.</P>
         </>
       )}
     </Screen>
