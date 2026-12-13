@@ -2,12 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Badge, Banner, Button, Card, Chip, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Badge, Banner, Button, Card, Chip, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MONTHS, seasonIndex } from '../../../content/crops';
 import { HOLSTEIN, VACCINES, ageLabel, expectedMilk, isHolstein, milkAdvice, speciesInfo } from '../../../content/livestock';
 import { toLatinDigits } from '../../../lib/phone';
 import { colors } from '../../../lib/theme';
-import { Confidence } from '../../../components/ui';
 import { api, type AnimalEventKind } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
@@ -28,6 +27,7 @@ export default function AnimalDetail() {
   const [busy, setBusy] = useState(false);
   const [milk, setMilk] = useState('');
   const [showFacts, setShowFacts] = useState(false);
+  const [now] = useState(() => Date.now());
   const month = seasonIndex();
 
   if (loading && !data) return <Screen><Loading /></Screen>;
@@ -40,7 +40,7 @@ export default function AnimalDetail() {
   const milkEvents = events.filter((e) => e.kind === 'milk' && e.details).slice(0, 7);
   const milkAvg = milkEvents.length ? milkEvents.reduce((s, e) => s + Number(e.details), 0) / milkEvents.length : null;
   const lastBirth = events.find((e) => e.kind === 'birth');
-  const dim = lastBirth ? Math.floor((Date.now() - Date.parse((lastBirth.occurred_on ?? lastBirth.created_at.slice(0, 10)) + 'T00:00:00')) / 864e5) : null;
+  const dim = lastBirth ? Math.floor((now - Date.parse((lastBirth.occurred_on ?? lastBirth.created_at.slice(0, 10)) + 'T00:00:00')) / 864e5) : null;
   const milkTip = milkAvg != null ? milkAdvice(milkAvg, dim) : null;
   const addMilk = async () => {
     const kg = parseFloat(toLatinDigits(milk).replace(',', '.'));

@@ -7,18 +7,22 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // The latest loader, so a reload always uses current values; it reloads when `deps` change.
+  const fnRef = useRef(fn);
+  useEffect(() => { fnRef.current = fn; });
+  const key = JSON.stringify(deps);
   const load = useCallback(async () => {
+    void key;
     setLoading(true);
     try {
-      setData(await fn());
+      setData(await fnRef.current());
       setError(null);
     } catch (e) {
       setError(errorText(e));
     } finally {
       setLoading(false);
     }
-  }, deps);
+  }, [key]);
   // Focus covers coming back to a screen; the mount effect covers the first screen after sign-in,
   // where a focus event is not always sent. Runs closer than 1 second apart are merged.
   const last = useRef(0);

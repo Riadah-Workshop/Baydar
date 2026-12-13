@@ -4,14 +4,13 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Badge, Banner, Button, Card, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { seasonIndex } from '../../../content/crops';
-import { SPECIES, VACCINES, ageLabel, speciesInfo } from '../../../content/livestock';
+import { SPECIES, VACCINES, ageLabel, isHolstein, speciesInfo } from '../../../content/livestock';
 import { api, type Species } from '../../../lib/api';
 import { colors } from '../../../lib/theme';
 import { useLoad } from '../../../lib/useLoad';
 import { useAuth } from '../../../lib/auth';
 import { govPoint } from '../../../content/governorates';
 import { livestockAdvice } from '../../../content/agroWeather';
-import { isHolstein } from '../../../content/livestock';
 import { WeatherCard } from '../../../components/WeatherCard';
 
 export default function Herd() {

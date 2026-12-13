@@ -72,13 +72,13 @@ export default function BatchDetail() {
               <H2>نتيجة الفحص الضوئي</H2>
               <Field label="عدد البيض الصافي (غير المخصب) الذي أخرجته" value={infertile} onChangeText={setInfertile} keyboardType="number-pad" />
               <Button title="احفظ الفحص" variant="secondary" loading={busy}
-                onPress={() => { const v = n(infertile); v == null ? setMsg({ t: 'اكتب رقماً صحيحاً.', ok: false }) : save({ infertile: v }, 'حُفظ. حسبنا نسبة الخصوبة.'); }} />
+                onPress={() => { const v = n(infertile); if (v == null) setMsg({ t: 'اكتب رقماً صحيحاً.', ok: false }); else save({ infertile: v }, 'حُفظ. حسبنا نسبة الخصوبة.'); }} />
             </>
           ) : <P small>الصافي: {fmt(b.infertile)} بيضة · المخصب: {fmt(b.eggs_set - b.infertile)}</P>}
           <H2>عند الفقس</H2>
           <Field label="عدد الصيصان السليمة" value={hatched} onChangeText={setHatched} keyboardType="number-pad" />
           <Button title="سجّل الفقس وأغلق الدفعة" loading={busy}
-            onPress={() => { const v = n(hatched); v == null ? setMsg({ t: 'اكتب عدد الصيصان.', ok: false }) : save({ hatched: v, status: 'done' }, 'أُغلقت الدفعة. انظر التشخيص أعلاه.'); }} />
+            onPress={() => { const v = n(hatched); if (v == null) setMsg({ t: 'اكتب عدد الصيصان.', ok: false }); else save({ hatched: v, status: 'done' }, 'أُغلقت الدفعة. انظر التشخيص أعلاه.'); }} />
         </Card>
       ) : null}
 
