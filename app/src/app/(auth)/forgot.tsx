@@ -64,7 +64,7 @@ export default function Forgot() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={cancel} />
       <H1>استعادة كلمة السر</H1>
       {error ? <Banner tone="bad" text={error} /> : null}

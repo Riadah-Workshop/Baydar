@@ -45,7 +45,7 @@ export default function RequestDetail() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <Row><Badge tone={r.urgent ? 'bad' : 'neutral'} label={r.urgent ? 'عاجل' : 'عادي'} /><Badge tone={STATUS[r.status].tone} label={STATUS[r.status].label} /></Row>
       <H1>{r.kind === 'vet' ? 'طلب طبيب بيطري' : 'طلب مهندس زراعي'}</H1>

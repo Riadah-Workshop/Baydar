@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem, WeatherCard } from '../../../components/WeatherCard';
-import { Banner, Button, Card, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Columns, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { poultryHouseAdvice } from '../../../content/agroWeather';
 import { govPoint } from '../../../content/governorates';
 import { LAYER_VACCINES, SYSTEM_LABEL, VENT_LABEL, ageWeeks, designHouse, houseAdvice, houseKpi, lightingFor, standardHD } from '../../../content/poultry';
@@ -82,6 +82,8 @@ export default function HouseDetail() {
       <P small muted>{h.purpose === 'breeders' ? 'أمهات' : 'بياض'} · {h.breed ?? 'سلالة غير محددة'} · {SYSTEM_LABEL[h.system]} · تهوية {VENT_LABEL[h.ventilation]}</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 
+      <Columns flex={[1, 1]}>
+      <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
         <Stat v={`${k.week} أسبوع`} t="عمر القطيع" />
         <Stat v={fmt(k.alive)} t={`طير حي من ${fmt(h.birds_placed)}`} />
@@ -125,6 +127,8 @@ export default function HouseDetail() {
         <Button title="احفظ سجل اليوم" onPress={saveLog} loading={busy} />
       </Card>
 
+      </>
+      <>
       <H2>توصيات من سجلاتك</H2>
       {advice.map((a) => <AdviceItem key={a.id} a={a} />)}
 
@@ -157,6 +161,8 @@ export default function HouseDetail() {
         </Card>
       ) : null}
 
+      </>
+      </Columns>
       <Button title="اطلب طبيباً بيطرياً لهذا العنبر" variant="secondary" onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'vet' } })} />
       <Button title="حذف العنبر" variant="danger" onPress={del} />
     </Screen>

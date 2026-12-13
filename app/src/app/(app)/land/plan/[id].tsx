@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Image, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { Land3D, pinColor, type Stage3D } from '../../../../components/Land3D';
-import { Banner, Button, Card, Chip, Confidence, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { Banner, Button, Card, Chip, Columns, Confidence, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { useContentWidth } from '../../../../lib/layout';
 import { recommend } from '../../../../content/crops';
 import { AGRO, dateWords, makePlan } from '../../../../content/planting';
 import { govPoint } from '../../../../content/governorates';
@@ -17,7 +18,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 export default function LandPlan() {
   const { id, crop: cropParam } = useLocalSearchParams<{ id: string; crop?: string }>();
-  const { width } = useWindowDimensions();
+  const w3d = useContentWidth(0.6);
   const { data: m, loading, error } = useLoad(() => loadLandModel(id!), [id]);
   const [cropCode, setCropCode] = useState<string | null>(cropParam ?? null);
   const [prepared, setPrepared] = useState(false);
@@ -47,7 +48,6 @@ export default function LandPlan() {
   const code = cropCode ?? recs[0]?.crop.code;
   const rec = recs.find((r) => r.crop.code === code) ?? recs[0];
   const plan = rec ? makePlan({ crop: rec.crop, land: m.land, poly: m.poly, grid: m.grid, weather, prepared }) : null;
-  const w3d = Math.min(width, 720) - 32;
   const pins = m.spots.map((s, i) => ({ p: s.p, label: SPOT_LABELS[i % SPOT_LABELS.length], color: pinColor(s.pt.kind), photo: !!s.pt.photo_url }));
   const now = today();
 
@@ -57,6 +57,8 @@ export default function LandPlan() {
       <H1>مجسم {m.land.name}</H1>
       <P small muted>اختر المحصول، ثم انتقل بين الخطوات لترى الأرض قبل وبعد. اسحب المجسم لتدويره.</P>
 
+      <Columns flex={[3, 2]}>
+      <>
       <View style={wrap}>
         {recs.slice(0, 8).map((r) => <Chip key={r.crop.code} label={`${r.crop.name} ${r.fit}%`} selected={rec?.crop.code === r.crop.code} onPress={() => setCropCode(r.crop.code)} />)}
       </View>
@@ -84,6 +86,8 @@ export default function LandPlan() {
         </Card>
       ) : null}
 
+      </>
+      <>
       {plan ? (
         <>
           <Card>
@@ -152,6 +156,8 @@ export default function LandPlan() {
             onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'agronomist', land: m.land.id } })} />
         </>
       ) : <Banner text="لا خطة لهذا المحصول بعد." />}
+      </>
+      </Columns>
       <Button title="عدّل المسح أو أضف نقاطاً وصوراً" variant="ghost" onPress={() => router.push(`/land/scan/${m.land.id}`)} />
     </Screen>
   );

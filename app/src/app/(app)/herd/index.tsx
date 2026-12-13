@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Badge, Banner, Button, Card, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Badge, Banner, Button, Card, Columns, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { seasonIndex } from '../../../content/crops';
 import { SPECIES, VACCINES, ageLabel, isHolstein, speciesInfo } from '../../../content/livestock';
 import { api, type Species } from '../../../lib/api';
@@ -28,6 +28,8 @@ export default function Herd() {
     <Screen>
       <H1>قطيعي</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
+      <Columns flex={[3, 2]}>
+      <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SPECIES.map((s) => {
           const on = filter === s.id;
@@ -41,10 +43,6 @@ export default function Herd() {
           );
         })}
       </View>
-      {point && kinds.length ? (
-        <WeatherCard lat={point.lat} lon={point.lon} title="الطقس وراحة القطيع" place={`مركز محافظة ${profile?.governorate}`}
-          advise={(w) => livestockAdvice(w, kinds, holstein)} />
-      ) : null}
       {loading && !data ? <Loading /> : null}
       {data && list.length === 0 ? <Empty text="لا حيوانات مسجلة هنا بعد." /> : null}
       {list.map((a) => {
@@ -63,6 +61,14 @@ export default function Herd() {
         );
       })}
       <Button title="أضف حيواناً أو مجموعة" onPress={() => router.push('/herd/new')} />
+      </>
+      <>
+      {point && kinds.length ? (
+        <WeatherCard lat={point.lat} lon={point.lon} title="الطقس وراحة القطيع" place={`مركز محافظة ${profile?.governorate}`}
+          advise={(w) => livestockAdvice(w, kinds, holstein)} />
+      ) : null}
+      </>
+      </Columns>
     </Screen>
   );
 }

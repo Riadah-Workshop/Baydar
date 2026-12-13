@@ -32,7 +32,7 @@ export default function NewBatch() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>دفعة تفقيس جديدة</H1>
       {error ? <Banner tone="bad" text={error} /> : null}

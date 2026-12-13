@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Banner, Button, Card, Confidence, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Columns, Confidence, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MONTHS, MONTHS_SHORT, STAGE_TEXT, recommend, seasonIndex, stageOf, taskFor, type Recommendation } from '../../../content/crops';
 import { ZONES, govPoint } from '../../../content/governorates';
 import { farmAdvice } from '../../../content/agroWeather';
@@ -49,6 +49,8 @@ export default function LandDetail() {
       {err ? <Banner tone="bad" text={err} /> : null}
       {land.soil_ph == null && land.soil_ec == null ? <Banner text="بلا تحليل تربة: التوصيات تقريبية. حلّل تربتك في أقرب مخبر زراعي لنتيجة أدق." /> : null}
 
+      <Columns flex={[2, 3]}>
+      <>
       <Card onPress={() => router.push(`/land/plan/${land.id}`)} accessibilityLabel="مجسم الأرض ثلاثي الأبعاد وخطة الزراعة"
         style={{ backgroundColor: colors.green, borderColor: colors.green }}>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>مجسم الأرض ثلاثي الأبعاد وخطة الزراعة</Text>
@@ -60,7 +62,9 @@ export default function LandDetail() {
           place={land.latitude != null ? 'موقع الأرض المحدد' : `مركز محافظة ${land.governorate}`}
           advise={(w) => farmAdvice(w, land, growing, sowingNow)} />
       ) : <Banner text="اختر محافظة الأرض ليظهر الطقس والتوصيات المبنية عليه." />}
+      </>
 
+      <>
       <H2>المحاصيل والأشجار المناسبة لأرضك</H2>
       <P small muted>اضغط على أي محصول لترى موسمه وما تفعله كل شهر.</P>
       {recs.map((r) => {
@@ -106,6 +110,8 @@ export default function LandDetail() {
           </Card>
         );
       })}
+      </>
+      </Columns>
       <Button title="اطلب مهندساً زراعياً لهذه الأرض" variant="secondary"
         onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'agronomist', land: land.id } })} />
       <Button title="حذف الأرض" variant="danger" onPress={del} />

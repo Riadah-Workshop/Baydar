@@ -37,7 +37,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' } : { flex: 1 }} {...webDir}>
+        <View style={{ flex: 1 }} {...webDir}>
           <StatusBar style="dark" />
           <Gate />
         </View>

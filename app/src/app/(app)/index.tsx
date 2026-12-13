@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { Icon3D } from '../../components/Icon3D';
-import { Badge, Banner, Card, Empty, H1, H2, P, Row, Screen } from '../../components/ui';
+import { Badge, Banner, Card, Columns, Empty, H1, H2, P, Row, Screen } from '../../components/ui';
 import { MONTHS, recommend, seasonIndex, stageOf, taskFor } from '../../content/crops';
 import { VACCINES, isHolstein } from '../../content/livestock';
 import { govPoint } from '../../content/governorates';
@@ -70,11 +70,15 @@ export default function Home() {
         </Card>
       ) : null}
 
+      <Columns flex={[1, 1]}>
+      <>
       {point && profile.role === 'member' ? (
         <WeatherCard lat={point.lat} lon={point.lon} title="الطقس الآن" limit={3}
           place={land0?.latitude != null ? land0.name : `مركز محافظة ${land0?.governorate ?? profile.governorate}`} advise={advise} />
       ) : null}
 
+      </>
+      <>
       {(data?.broadcasts ?? []).filter(audience).slice(0, 3).map((b) => (
         <Card key={b.id} style={{ backgroundColor: '#FBF1DC', borderColor: '#F0DDB2' }}>
           <H2>{b.title}</H2>
@@ -129,6 +133,8 @@ export default function Home() {
         <Card onPress={() => router.push('/admin')}><H2>لوحة الإدارة</H2><P>التوثيق، المستخدمون، التنبيهات العامة، سجل التدقيق</P></Card>
       ) : null}
 
+      </>
+      </Columns>
       {profile.role === 'member' && !data?.broadcasts.length && !profile.farms && !profile.raises_livestock && !profile.keeps_poultry ? <Empty text="لا جديد اليوم." /> : null}
     </Screen>
   );

@@ -2,9 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { Land3D, pinColor } from '../../../../components/Land3D';
-import { Banner, Button, Card, Chip, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { Banner, Button, Card, Chip, Columns, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { useContentWidth } from '../../../../lib/layout';
 import { api, type LandPoint } from '../../../../lib/api';
 import { confirmAsync } from '../../../../lib/confirm';
 import { area, rectangle } from '../../../../lib/geo';
@@ -25,7 +26,7 @@ async function here() {
 
 export default function ScanLand() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { width } = useWindowDimensions();
+  const w3d = useContentWidth(0.55);
   const { data: m, loading, error, reload } = useLoad(() => loadLandModel(id!), [id]);
   const [kind, setKind] = useState<LandPoint['kind']>('corner');
   const [note, setNote] = useState('');
@@ -37,7 +38,6 @@ export default function ScanLand() {
 
   if (loading && !m) return <Screen><Loading /></Screen>;
   if (!m) return <Screen><Banner tone="bad" text={error ?? 'الأرض غير موجودة.'} /></Screen>;
-  const w3d = Math.min(width, 720) - 32;
   const nextSeq = kind === 'corner' ? m.corners.length : 10 + m.spots.length;
 
   const save = async (withPhoto: boolean) => {
@@ -96,6 +96,8 @@ export default function ScanLand() {
       <P muted>امشِ إلى كل زاوية من زوايا {m.land.name} بالترتيب حول الأرض، واضغط «أضف نقطة». صوّر أيضاً التربة والبئر والصخور والأشجار لتظهر على المجسم.</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 
+      <Columns flex={[11, 9]}>
+      <>
       {m.grid && m.poly.length >= 3 ? (
         <>
           <Land3D poly={m.poly} grid={m.grid} stage="land" width={w3d} height={280}
@@ -104,15 +106,6 @@ export default function ScanLand() {
           <P small>المساحة المرسومة: {Math.round(area(m.poly)).toLocaleString('ar')} م² ({(area(m.poly) / 1000).toFixed(1)} دونم){m.land.area_dunam ? ` · المسجلة ${m.land.area_dunam} دونم` : ''}</P>
         </>
       ) : <Banner text={`أضف ${3 - m.corners.length} ${m.corners.length === 2 ? 'زاوية' : 'زوايا'} أخرى على الأقل ليظهر المجسم.`} />}
-
-      <Card>
-        <H2>نقطة جديدة</H2>
-        <View style={wrap}>{(Object.keys(KIND_LABEL) as LandPoint['kind'][]).map((k) => <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />)}</View>
-        {kind !== 'corner' ? <Field label="وصف قصير (اختياري)" value={note} onChangeText={setNote} maxLength={200} placeholder="مثال: تربة حمراء عميقة" /> : null}
-        <Button title={kind === 'corner' ? `أضف الزاوية ${m.corners.length + 1} من موقعي الآن` : `أضف «${KIND_LABEL[kind]}» من موقعي الآن`} onPress={() => save(false)} loading={busy === 'gps'} />
-        <Button title="صوّر وأضف النقطة" variant="secondary" onPress={() => save(true)} loading={busy === 'photo'} />
-        <P small muted>دقة GPS الهاتف 3–10 م في مكان مكشوف. الصور تُحفظ في مكان خاص لا يراه إلا أنت والمختص الذي تطلبه.</P>
-      </Card>
 
       {m.points.length ? (
         <Card>
@@ -134,6 +127,17 @@ export default function ScanLand() {
           ))}
         </Card>
       ) : null}
+      </>
+      <>
+      <Card>
+        <H2>نقطة جديدة</H2>
+        <View style={wrap}>{(Object.keys(KIND_LABEL) as LandPoint['kind'][]).map((k) => <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />)}</View>
+        {kind !== 'corner' ? <Field label="وصف قصير (اختياري)" value={note} onChangeText={setNote} maxLength={200} placeholder="مثال: تربة حمراء عميقة" /> : null}
+        <Button title={kind === 'corner' ? `أضف الزاوية ${m.corners.length + 1} من موقعي الآن` : `أضف «${KIND_LABEL[kind]}» من موقعي الآن`} onPress={() => save(false)} loading={busy === 'gps'} />
+        <Button title="صوّر وأضف النقطة" variant="secondary" onPress={() => save(true)} loading={busy === 'photo'} />
+        <P small muted>دقة GPS الهاتف 3–10 م في مكان مكشوف. الصور تُحفظ في مكان خاص لا يراه إلا أنت والمختص الذي تطلبه.</P>
+      </Card>
+
 
       <Card>
         <H2>لا تستطيع المشي حول الأرض؟ ارسمها بالأبعاد</H2>
@@ -148,6 +152,8 @@ export default function ScanLand() {
       </Card>
 
       <Button title="اعرض المجسم وخطة الزراعة" onPress={finish} />
+      </>
+      </Columns>
     </Screen>
   );
 }

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Badge, Banner, Button, Card, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Badge, Banner, Button, Card, Columns, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { HATCH_STAGES, SYSTEM_LABEL, daysSince, houseKpi } from '../../../content/poultry';
 import { api } from '../../../lib/api';
 import { colors } from '../../../lib/theme';
@@ -41,6 +41,8 @@ export default function Poultry() {
         </View>
       ) : null}
 
+      <Columns flex={[1, 1]}>
+      <>
       <H2>العنابر</H2>
       {data && !data.houses.length ? <Empty text="لا عنابر بعد. أضف عنبرك الأول، أو صمّم عنبراً جديداً." /> : null}
       {data?.houses.map(({ h, k }) => {
@@ -62,6 +64,8 @@ export default function Poultry() {
       <Button title="أضف عنبراً" onPress={() => router.push('/poultry/new')} />
       <Button title="صمّم مدجنة جديدة" variant="secondary" onPress={() => router.push('/poultry/design')} />
 
+      </>
+      <>
       <H2>الفقاسة</H2>
       {data && !data.batches.length ? <Empty text="لا دفعات تفقيس بعد." /> : null}
       {data?.batches.map((b) => {
@@ -88,6 +92,8 @@ export default function Poultry() {
         );
       })}
       <Button title="دفعة تفقيس جديدة" variant="secondary" onPress={() => router.push('/poultry/batch/new')} />
+      </>
+      </Columns>
       <Button title="اطلب طبيباً بيطرياً" variant="ghost" onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'vet' } })} />
     </Screen>
   );

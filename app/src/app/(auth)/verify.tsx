@@ -31,7 +31,7 @@ export default function Verify() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>أدخل رمز التحقق</H1>
       <P muted>أرسلنا رمزاً إلى {formatPhone(phone)}</P>

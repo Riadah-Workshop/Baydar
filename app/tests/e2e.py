@@ -81,7 +81,7 @@ async def main():
 
         # sign-up a new livestock-only member
         await page.goto(BASE); await page.wait_for_timeout(2000)
-        await tap('إنشاء حساب جديد'); await tap('متابعة')
+        await tap('ابدأ مجاناً'); await tap('متابعة')
         await page.get_by_role('checkbox', name='أزرع أرضاً').first.click()
         await page.get_by_role('checkbox', name='أربي مواشي').first.click()
         await tap('متابعة')
@@ -179,7 +179,7 @@ async def main():
 
         # new poultry account goes straight to its own section
         await page.goto(BASE); await page.wait_for_timeout(2000)
-        await tap('إنشاء حساب جديد')
+        await tap('ابدأ مجاناً')
         await tap('صاحب مدجنة بياض أو فقاسة'); await tap('متابعة')
         await page.get_by_label('الاسم', exact=True).last.fill('أم سامر')
         await tap('طرطوس'); await tap('متابعة')
