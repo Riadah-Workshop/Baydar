@@ -48,6 +48,7 @@
    2. `supabase/migrations/20261213000200_storage.sql`
    3. `supabase/migrations/20261213000300_weather_dairy_poultry.sql` (موقع الأرض، وسجل الحليب، وحساب المداجن)
    4. `supabase/migrations/20261213000400_land_scan.sql` (نقاط الأرض وصورها، ومكان خاص لحفظ الصور)
+   5. `supabase/migrations/20261213000500_close_anon_access.sql` (يغلق الوصول لغير المسجلين إلا المقالات المنشورة)
 3. افتح **Authentication → Providers → Phone** وفعّله:
    - اختر مزوّد رسائل SMS (مثل Twilio أو Vonage أو MessageBird). هذه الخدمة **مدفوعة** حسب عدد الرسائل.
    - للتجربة بلا تكلفة: أضف «أرقام اختبار» (Test phone numbers) برمز ثابت، مثل `963911111111=123456`.
