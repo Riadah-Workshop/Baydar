@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../fixtures/metno-hasakah.json';
-import { farmAdvice, livestockAdvice, poultryHouseAdvice, thiCattle, thiSheep } from '../../src/content/agroWeather';
+import { farmAdvice, livestockAdvice, nightOf, poultryHouseAdvice, thiCattle, thiSheep } from '../../src/content/agroWeather';
 import { hargreavesEt0, parseMetNo, parseOpenMeteo, windFrom, type Weather } from '../../src/lib/weather';
 
 // Real MET Norway forecast for Al-Hasakah, saved 2026-12-13.
@@ -62,6 +62,15 @@ describe('weather parsing', () => {
     expect(windFrom(0)).toBe('شمال');
     expect(windFrom(270)).toBe('غرب');
     expect(windFrom(null)).toBe('');
+  });
+});
+
+describe('frost night names', () => {
+  it('says tonight, tomorrow night or the weekday, never a raw date', () => {
+    const w = parseMetNo(fixture, NOW);
+    expect(nightOf(w, w.days[0].date)).toBe('الليلة');
+    expect(nightOf(w, w.days[1].date)).toBe('ليلة الغد');
+    expect(nightOf(w, w.days[3].date)).toMatch(/^ليلة (الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)$/);
   });
 });
 

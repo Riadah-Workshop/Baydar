@@ -7,13 +7,53 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COUNTRIES, type Country } from '../lib/phone';
 import { STRENGTH_LABEL, checkPassword } from '../lib/password';
 import { colors, font, radius, space } from '../lib/theme';
+import { FORM_MAX, PAGE_MAX, useWide } from '../lib/layout';
 
-export function Screen({ children, scroll = true, padded = true }: { children: React.ReactNode; scroll?: boolean; padded?: boolean }) {
-  const inner = <View style={[{ gap: space.lg }, padded && { padding: space.lg, paddingBottom: 40 }]}>{children}</View>;
+export function Screen({ children, scroll = true, padded = true, size = 'page' }: {
+  children: React.ReactNode; scroll?: boolean; padded?: boolean;
+  /** 'page' grows to the desktop width; 'form' stays narrow so fields remain easy to read. */
+  size?: 'page' | 'form';
+}) {
+  const wide = useWide();
+  const max = size === 'form' ? FORM_MAX : wide ? PAGE_MAX : 720;
+  const inner = (
+    <View style={[{ gap: space.lg, width: '100%', maxWidth: max, alignSelf: 'center' }, padded && { padding: wide ? 28 : space.lg, paddingBottom: 40 }]}>
+      {children}
+    </View>
+  );
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">{inner}</ScrollView> : inner}
     </SafeAreaView>
+  );
+}
+
+/**
+ * Side-by-side columns on wide screens, stacked on phones. Each child is one column;
+ * wrap several items in a fragment to keep them in the same column.
+ */
+export function Columns({ children, flex = [1, 1] }: { children: React.ReactNode; flex?: number[] }) {
+  const wide = useWide();
+  // Drop columns that render nothing (e.g. a fragment whose items are all hidden for this user).
+  const cols = React.Children.toArray(children).filter((c) =>
+    !(React.isValidElement(c) && c.type === React.Fragment && React.Children.toArray((c.props as { children?: React.ReactNode }).children).length === 0));
+  if (!wide) return <>{cols}</>;
+  return (
+    <View style={{ flexDirection: 'row', gap: 20, alignItems: 'flex-start' }}>
+      {cols.map((c, i) => <View key={i} style={{ flex: flex[i] ?? 1, minWidth: 0, gap: space.lg }}>{c}</View>)}
+    </View>
+  );
+}
+
+/** Cards in a grid: one column on phones, `cols` on wide screens. */
+export function Grid({ children, cols = 2 }: { children: React.ReactNode; cols?: number }) {
+  const wide = useWide();
+  const items = React.Children.toArray(children);
+  if (!wide) return <>{items}</>;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+      {items.map((c, i) => <View key={i} style={{ width: `${100 / cols - 2}%`, flexGrow: 1, minWidth: 0 }}>{c}</View>)}
+    </View>
   );
 }
 

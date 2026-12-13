@@ -73,7 +73,7 @@ export default function SignUp() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={back} />
       <P small muted>إنشاء حساب · الخطوة {step} من 4</P>
       {error ? <Banner tone="bad" text={error} /> : null}

@@ -41,7 +41,7 @@ export default function Account() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <H1>حسابي</H1>
       <P small muted>{formatPhone(profile.phone)}</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}

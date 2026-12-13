@@ -1,6 +1,8 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { Sidebar } from '../../components/Sidebar';
 import { TabIcon } from '../../components/TabIcon';
+import { useWide } from '../../lib/layout';
 import { useAuth } from '../../lib/auth';
 import { colors } from '../../lib/theme';
 
@@ -9,10 +11,15 @@ export default function AppTabs() {
   const { profile } = useAuth();
   const isPro = profile?.role === 'vet' || profile?.role === 'agronomist';
   const isAdmin = profile?.role === 'admin';
+  const wide = useWide();
   return (
     <Tabs
+      // On a computer the sections move to a side menu; phones keep the bottom tabs.
+      tabBar={wide ? (props) => <Sidebar {...(props as unknown as React.ComponentProps<typeof Sidebar>)} /> : undefined}
       screenOptions={{
         headerShown: false,
+        // 'left' is the start side: in right-to-left Arabic it renders on the right.
+        tabBarPosition: wide ? 'left' : 'bottom',
         tabBarActiveTintColor: colors.green,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, minHeight: 60 },

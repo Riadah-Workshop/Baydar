@@ -13,6 +13,13 @@ const fmtHour = (ms: number) => {
   const day = new Date().getDate() === d.getDate() ? 'اليوم' : new Date(Date.now() + 86400000).getDate() === d.getDate() ? 'غداً' : 'بعد غد';
   return `${day} الساعة ${h % 12 || 12} ${h < 12 ? 'صباحاً' : 'مساءً'}`;
 };
+const WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+/** "اليوم", "غداً" or the weekday, for a forecast day (YYYY-MM-DD). */
+export function nightOf(w: Weather, date: string) {
+  if (date === w.days[0]?.date) return 'الليلة';
+  if (date === w.days[1]?.date) return 'ليلة الغد';
+  return `ليلة ${WEEKDAY[new Date(date + 'T12:00:00').getDay()]}`;
+}
 const within = (w: Weather, hours: number) => w.hours.filter((x) => x.t <= Date.now() + hours * HOUR);
 /** Forecast skill drops with lead time (ECMWF verification); never claim more than 90%. */
 const conf = (leadHours: number, base = 90) => Math.max(50, Math.round(base - leadHours * 0.35));
@@ -80,7 +87,7 @@ function coldForAnimals(w: Weather, species: Species[]): Advice | null {
   const young = species.some((s) => s === 'sheep' || s === 'goat' || s === 'cattle');
   return {
     id: 'cold-animals', level: cold.tmin <= -4 ? 'bad' : 'warn', confidence: conf(24, 85),
-    title: `برد وصقيع: ${Math.round(cold.tmin)}° ليلة ${cold.date === w.days[0].date ? 'اليوم' : cold.date}`,
+    title: `برد وصقيع: ${Math.round(cold.tmin)}° ${nightOf(w, cold.date)}`,
     text: (young ? 'أدخل المواليد الصغيرة إلى مكان مغلق جاف بلا تيار هوائي، وزِد الفرشة الجافة. ' : '') +
       'تأكد أن الماء لا يتجمد، وزِد العلف الخشن قليلاً لأن الحيوان يحتاج طاقة أكثر في البرد.',
     source: 'FAO: Animal welfare in cold conditions؛ إرشادات وزارة الزراعة السورية',
@@ -145,7 +152,7 @@ function frost(w: Weather, trees: boolean): Advice | null {
   const lead = (Date.parse(d.date) - Date.now()) / HOUR + 30;
   return {
     id: 'frost', level: d.tmin <= 0 ? 'bad' : 'warn', confidence: conf(lead, 85),
-    title: `${d.tmin <= 0 ? 'صقيع' : 'خطر صقيع'}: ${Math.round(d.tmin)}° ليلة ${d.date === w.days[0].date ? 'اليوم' : d.date}`,
+    title: `${d.tmin <= 0 ? 'صقيع' : 'خطر صقيع'}: ${Math.round(d.tmin)}° ${nightOf(w, d.date)}`,
     text: 'اسقِ الأرض نهاراً قبل الليلة الباردة (التربة الرطبة تحفظ الدفء)، وغطِّ الشتول الصغيرة، وأجّل الزراعة والتقليم والتسميد الآزوتي.' +
       (trees ? ' في الأشجار المزهرة (اللوز والمشمش) يتلف الزهر عند −2° تقريباً.' : ''),
     source: 'FAO: Frost protection, Snyder & de Melo-Abreu 2005',

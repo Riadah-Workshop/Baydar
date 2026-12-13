@@ -36,9 +36,10 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web && python3 scripts/postbuild-web.py dist",
-    "build:web-trial": "EXPO_PUBLIC_WEB_RESET_PATH=1 EXPO_PUBLIC_WEATHER_SNAPSHOT=1 expo export -p web && python3 scripts/postbuild-web.py dist && python3 scripts/weather-snapshot.py dist && python3 scripts/elevation-snapshot.py dist",
+    "build:web-trial": "EXPO_PUBLIC_WEB_RESET_PATH=1 EXPO_PUBLIC_WEATHER_SNAPSHOT=1 expo export -p web && python3 scripts/postbuild-web.py dist --trial && python3 scripts/weather-snapshot.py dist && python3 scripts/elevation-snapshot.py dist",
     "test": "TZ=Asia/Damascus vitest run",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "deploy:web": "npm run build:web && npx eas-cli@latest deploy"
   },
   "private": true
 }

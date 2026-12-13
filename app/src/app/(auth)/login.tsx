@@ -27,7 +27,7 @@ export default function Login() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>تسجيل الدخول</H1>
       {error ? <Banner tone="bad" text={error} /> : null}

@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Landing } from '../../components/Landing';
 import { Logo } from '../../components/Logo';
 import { Banner, Button, Card, H1, P, Screen } from '../../components/ui';
 import { DEMO_CODE, DEMO_PASSWORD } from '../../lib/api/demoBackend';
 import { api } from '../../lib/api';
 
 export default function Welcome() {
+  // On the web, visitors get the full public homepage; the phone app opens straight to sign-in.
+  if (Platform.OS === 'web') return <Landing />;
   return (
     <Screen>
       <View style={{ alignItems: 'center', gap: 12, paddingTop: 32 }}>
@@ -26,6 +29,7 @@ export default function Welcome() {
           <P small>• مزارع ومربي: 0911111111</P>
           <P small>• طبيب بيطري موثّق: 0933333333</P>
           <P small>• مهندسة زراعية موثّقة: 0944444444</P>
+          <P small>• صاحب مدجنة وفقاسة: 0922222222</P>
           <P small>• مدير المنصة: 0900000000</P>
         </Card>
       ) : null}

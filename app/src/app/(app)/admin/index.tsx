@@ -7,6 +7,7 @@ import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { formatPhone } from '../../../lib/phone';
 import { colors } from '../../../lib/theme';
+import { useWide } from '../../../lib/layout';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
 type Tab = 'overview' | 'users' | 'broadcast' | 'audit';
@@ -47,6 +48,7 @@ function UserRow({ u, onChange, me }: { u: Profile; onChange: () => void; me: st
 }
 
 export default function Admin() {
+  const wide = useWide();
   const { userId } = useAuth();
   const [tab, setTab] = useState<Tab>('overview');
   const [search, setSearch] = useState('');
@@ -84,7 +86,7 @@ export default function Admin() {
           {stats.loading && !stats.data ? <Loading /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {stats.data && Object.entries(stats.data).map(([k, v]) => (
-              <View key={k} style={{ width: '48%', backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12 }}>
+              <View key={k} style={{ width: wide ? '23.5%' : '48%', backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 12 }}>
                 <Text style={{ fontSize: 24, fontWeight: '700', color: colors.green }}>{v}</Text>
                 <Text style={{ fontSize: 12.5, color: colors.inkSoft }}>{STAT_LABEL[k] ?? k}</Text>
               </View>

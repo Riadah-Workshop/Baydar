@@ -38,7 +38,7 @@ export default function NewAnimal() {
   };
 
   return (
-    <Screen>
+    <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>إضافة إلى القطيع</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
