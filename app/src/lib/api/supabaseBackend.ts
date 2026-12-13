@@ -6,6 +6,7 @@ import { AppError } from './types';
 import type {
   AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint,
 } from './types';
+import { isEmail } from '../login';
 
 const plus = (e164: string) => '+' + e164;
 
@@ -27,11 +28,17 @@ function toAppError(err: unknown): AppError {
   if (e?.status === 429 || msg.includes('rate limit') || msg.includes('too many'))
     return new AppError('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.', 'rate_limited');
   if (msg.includes('invalid login credentials'))
-    return new AppError('رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
+    return new AppError('بيانات الدخول أو كلمة السر غير صحيحة.', 'invalid_credentials');
+  if (msg.includes('email not confirmed'))
+    return new AppError('لم يتم تأكيد البريد بعد. أدخل الرمز الذي وصلك على بريدك.', 'not_confirmed');
+  if (msg.includes('email address not authorized') || msg.includes('error sending'))
+    return new AppError('تعذّر إرسال البريد الآن. حاول لاحقاً أو استخدم طريقة دخول أخرى.', 'email_send');
+  if (msg.includes('email') && msg.includes('invalid'))
+    return new AppError('البريد الإلكتروني غير صحيح.', 'invalid_email');
   if (msg.includes('expired') || msg.includes('invalid otp') || msg.includes('token has expired') || msg.includes('otp'))
     return new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
   if (msg.includes('already registered') || msg.includes('already exists'))
-    return new AppError('هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
+    return new AppError('هذا الحساب مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
   if (msg.includes('phone not confirmed'))
     return new AppError('لم يتم تأكيد رقم الهاتف بعد. أدخل الرمز الذي وصلك.', 'not_confirmed');
   if (msg.includes('password') && (msg.includes('weak') || msg.includes('short') || msg.includes('characters')))
@@ -81,32 +88,42 @@ export function createSupabaseBackend(): Backend {
       const { data } = sb.auth.onAuthStateChange((_e, session) => cb(session?.user.id ?? null));
       return () => data.subscription.unsubscribe();
     },
-    async signUp(phone, password, meta) {
-      await run(sb.auth.signUp({ phone: plus(phone), password, options: { data: meta, channel: 'sms' } }));
+    // Each call works with a phone number or an email address (see lib/login).
+    // Email codes need the {{ .Token }} templates in supabase/templates (README).
+    async signUp(login, password, meta) {
+      if (isEmail(login)) await run(sb.auth.signUp({ email: login, password, options: { data: meta } }));
+      else await run(sb.auth.signUp({ phone: plus(login), password, options: { data: meta, channel: 'sms' } }));
     },
-    async verifySignUp(phone, code) {
-      await run(sb.auth.verifyOtp({ phone: plus(phone), token: code, type: 'sms' }));
+    async verifySignUp(login, code) {
+      if (isEmail(login)) await run(sb.auth.verifyOtp({ email: login, token: code, type: 'email' }));
+      else await run(sb.auth.verifyOtp({ phone: plus(login), token: code, type: 'sms' }));
     },
-    async resendSignUpCode(phone) {
-      await run(sb.auth.resend({ type: 'sms', phone: plus(phone) }));
+    async resendSignUpCode(login) {
+      if (isEmail(login)) await run(sb.auth.resend({ type: 'signup', email: login }));
+      else await run(sb.auth.resend({ type: 'sms', phone: plus(login) }));
     },
-    async signIn(phone, password) {
-      await run(sb.auth.signInWithPassword({ phone: plus(phone), password }));
+    async signIn(login, password) {
+      if (isEmail(login)) await run(sb.auth.signInWithPassword({ email: login, password }));
+      else await run(sb.auth.signInWithPassword({ phone: plus(login), password }));
     },
-    async requestPasswordReset(phone) {
-      // Same answer whether the number exists or not (prevents account enumeration).
-      const { error } = await sb.auth.signInWithOtp({ phone: plus(phone), options: { shouldCreateUser: false } });
+    async requestPasswordReset(login) {
+      // Same answer whether the account exists or not (prevents account enumeration).
+      const { error } = isEmail(login)
+        ? await sb.auth.resetPasswordForEmail(login)
+        : await sb.auth.signInWithOtp({ phone: plus(login), options: { shouldCreateUser: false } });
       if (error && (error.status === 429 || /rate/i.test(error.message))) throw toAppError(error);
     },
-    async verifyResetCode(phone, code) {
-      await run(sb.auth.verifyOtp({ phone: plus(phone), token: code, type: 'sms' }));
+    async verifyResetCode(login, code) {
+      if (isEmail(login)) await run(sb.auth.verifyOtp({ email: login, token: code, type: 'recovery' }));
+      else await run(sb.auth.verifyOtp({ phone: plus(login), token: code, type: 'sms' }));
     },
     async setNewPassword(password) {
       await run(sb.auth.updateUser({ password }));
     },
-    async changePassword(phone, current, next) {
+    async changePassword(login, current, next) {
       // Re-authenticate before changing the password (OWASP ASVS 2.1.5).
-      await run(sb.auth.signInWithPassword({ phone: plus(phone), password: current }));
+      if (isEmail(login)) await run(sb.auth.signInWithPassword({ email: login, password: current }));
+      else await run(sb.auth.signInWithPassword({ phone: plus(login), password: current }));
       await run(sb.auth.updateUser({ password: next }));
     },
     async signOut() {
@@ -289,7 +306,7 @@ export function createSupabaseBackend(): Backend {
       if (pendingOnly) q = q.eq('verification_status', 'pending');
       if (search?.trim()) {
         const s = search.trim().replace(/[%,()]/g, '');
-        q = q.or(`full_name.ilike.%${s}%,phone.ilike.%${s}%`);
+        q = q.or(`full_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`);
       }
       return run(q) as Promise<Profile[]>;
     },

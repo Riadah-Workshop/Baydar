@@ -4,6 +4,7 @@ import { AppError } from './types';
 import type {
   AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
 } from './types';
+import { isEmail } from '../login';
 
 /**
  * Demo backend: local data on this device only, for trying Baydar without a
@@ -13,7 +14,7 @@ import type {
  */
 export const DEMO_CODE = '123456';
 export const DEMO_PASSWORD = 'Baydar#2026';
-const KEY = 'baydar-demo-v3';
+const KEY = 'baydar-demo-v4';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -50,9 +51,12 @@ const uuid = () =>
   });
 const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 
-function profile(id: string, phone: string, p: Partial<Profile>): Profile {
+/** A demo account is found by its phone or its email. */
+const matches = (u: { phone: string; profile: Profile }, login: string) => u.phone === login || (!!u.profile.email && u.profile.email === login);
+
+function profile(id: string, phone: string | null, p: Partial<Profile>): Profile {
   return {
-    id, phone, full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
+    id, phone, email: null, contact_phone: null, full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
     verification_status: 'none', farms: false, raises_livestock: false, keeps_poultry: false, available: true, suspended: false,
     created_at: daysAgo(30), ...p,
   };
@@ -66,6 +70,7 @@ function seed(): DB {
     { id: vet, phone: '963933333333', pw, profile: profile(vet, '963933333333', { full_name: 'د. سامر', village: 'الحسكة', role: 'vet', verification_status: 'verified' }) },
     { id: agro, phone: '963944444444', pw, profile: profile(agro, '963944444444', { full_name: 'م. ليلى', village: 'القامشلي', role: 'agronomist', verification_status: 'verified' }) },
     { id: vet2, phone: '963955555555', pw, profile: profile(vet2, '963955555555', { full_name: 'د. نزار', role: 'vet', verification_status: 'pending', governorate: 'حلب' }) },
+    { id: 'demo-email', phone: 'sami@baydar.tech', pw, profile: profile('demo-email', null, { full_name: 'سامي', email: 'sami@baydar.tech', contact_phone: '963966000111', governorate: 'حمص', village: 'تلكلخ', farms: true }) },
     { id: poul, phone: '963922222222', pw, profile: profile(poul, '963922222222', { full_name: 'أبو خالد', governorate: 'حماة', village: 'السلمية', keeps_poultry: true }) },
     { id: admin, phone: '963900000000', pw, profile: profile(admin, '963900000000', { full_name: 'مدير بيدر', role: 'admin', governorate: null }) },
   ];
@@ -212,7 +217,7 @@ export function createDemoBackend(): Backend {
     async signUp(phone, password, meta) {
       await delay();
       const d = await load();
-      if (d.users.some((u) => u.phone === phone)) throw new AppError('هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
+      if (d.users.some((u) => matches(u, phone))) throw new AppError(isEmail(phone) ? 'هذا البريد مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.' : 'هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
       d.pendingSignups[phone] = { pw: weakHash(password), meta };
       await save();
     },
@@ -225,9 +230,11 @@ export function createDemoBackend(): Backend {
       const m = pending.meta;
       const role = m.role;
       const farms = role === 'member' && !m.farms && !m.raises_livestock && !m.keeps_poultry ? true : m.farms;
+      const byEmail = isEmail(phone);
       d.users.push({
         id, phone, pw: pending.pw,
-        profile: profile(id, phone, {
+        profile: profile(id, byEmail ? null : phone, {
+          email: byEmail ? phone : null, contact_phone: m.contact_phone ?? null,
           full_name: m.full_name, governorate: m.governorate, village: m.village ?? null, role,
           verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
           created_at: now(),
@@ -243,10 +250,10 @@ export function createDemoBackend(): Backend {
       await delay();
       const d = await load();
       checkLock(d, phone);
-      const u = d.users.find((x) => x.phone === phone);
+      const u = d.users.find((x) => matches(x, phone));
       if (!u || u.pw !== weakHash(password)) {
         fail(d, phone); await save();
-        throw new AppError('رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
+        throw new AppError(isEmail(phone) ? 'البريد الإلكتروني أو كلمة السر غير صحيحة.' : 'رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
       }
       delete d.failed[phone];
       d.session = u.id;
@@ -256,7 +263,7 @@ export function createDemoBackend(): Backend {
     async verifyResetCode(phone, code) {
       await delay();
       const d = await load();
-      const u = d.users.find((x) => x.phone === phone);
+      const u = d.users.find((x) => matches(x, phone));
       if (!u || code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
       d.session = u.id;
       await save(); emit();
@@ -270,7 +277,7 @@ export function createDemoBackend(): Backend {
     },
     async changePassword(phone, current, next) {
       const { d, u } = await me();
-      if (u.phone !== phone || u.pw !== weakHash(current)) throw new AppError('كلمة السر الحالية غير صحيحة.', 'invalid_credentials');
+      if (!matches(u, phone) || u.pw !== weakHash(current)) throw new AppError('كلمة السر الحالية غير صحيحة.', 'invalid_credentials');
       u.pw = weakHash(next);
       audit(d, 'password_changed', 'profile', u.id);
       await save();
@@ -543,7 +550,7 @@ export function createDemoBackend(): Backend {
       if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
       let list = d.users.map((u) => u.profile);
       if (pendingOnly) list = list.filter((x) => x.verification_status === 'pending');
-      if (search?.trim()) list = list.filter((x) => x.full_name.includes(search.trim()) || (x.phone ?? '').includes(search.trim()));
+      if (search?.trim()) list = list.filter((x) => x.full_name.includes(search.trim()) || (x.phone ?? '').includes(search.trim()) || (x.email ?? '').includes(search.trim().toLowerCase()));
       return list;
     },
     async adminSetVerification(userId, status) {

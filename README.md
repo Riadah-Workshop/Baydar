@@ -50,24 +50,52 @@
    4. `supabase/migrations/20261213000400_land_scan.sql` (نقاط الأرض وصورها، ومكان خاص لحفظ الصور)
    5. `supabase/migrations/20261213000500_close_anon_access.sql` (يغلق الوصول لغير المسجلين إلا المقالات المنشورة)
    6. `supabase/migrations/20261213000600_otp_channel.sql` (يختار واتساب أو الرسالة النصية لرمز التحقق)
-3. افتح **Authentication → Providers → Phone** وفعّله:
-   - اختر مزوّد رسائل SMS (مثل Twilio أو Vonage أو MessageBird). هذه الخدمة **مدفوعة** حسب عدد الرسائل.
-   - للتجربة بلا تكلفة: أضف «أرقام اختبار» (Test phone numbers) برمز ثابت، مثل `963911111111=123456`.
+   7. `supabase/migrations/20261213000700_email_login.sql` (الدخول بالبريد الإلكتروني، ورقم تواصل اختياري)
+3. الدخول **بالبريد الإلكتروني** الآن (مجاني)، وبالهاتف لاحقاً. التفاصيل في قسم «الدخول بالبريد الإلكتروني» أدناه.
 4. افتح **Authentication → Policies / Settings** واضبط:
    - الحد الأدنى لكلمة السر: **8**.
    - فعّل «Leaked password protection» إن كانت متاحة في خطتك.
    - فعّل «Refresh token rotation».
-   - عطّل التسجيل بالبريد الإلكتروني (التطبيق يستخدم الهاتف فقط).
 5. من **Project Settings → API** انسخ قيمتين: `Project URL` و`anon public key`.
 6. في مجلد `app` انسخ ملف `.env.example` باسم `.env`، وضع القيمتين فيه:
    ```
    EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   EXPO_PUBLIC_AUTH_METHODS=email
    ```
    مفتاح `anon` عام بطبيعته ولا خطر من وجوده في التطبيق، لأن الحماية كلها في قاعدة البيانات. **لا تضع أبداً** مفتاح `service_role` في التطبيق.
 7. أعد تشغيل `npx expo start`. لن تظهر كلمة «نسخة تجريبية» بعد الآن.
 
-### رمز التحقق على واتساب (أرخص من الرسائل النصية)
+### الدخول بالبريد الإلكتروني (مجاني، يعمل الآن)
+
+يسجّل المستخدم ببريده وكلمة سر، فيصله **رمز من 6 أرقام** على بريده، يكتبه في التطبيق. نسيان كلمة السر بالطريقة نفسها. يمكنه أيضاً إضافة رقم هاتف **للتواصل فقط** (يراه الطبيب أو المهندس بعد قبول الطلب)، ولا يُستخدم للدخول.
+
+1. **Authentication → Sign In / Providers → Email**: فعّله، وفعّل **Confirm email**، واجعل **Email OTP Length** = 6.
+2. **Authentication → Emails → Templates**:
+   - **Confirm signup**: العنوان `رمز تأكيد حسابك في بيدر`، والمحتوى انسخه من `supabase/templates/confirmation.html`.
+   - **Reset password**: العنوان `رمز استعادة كلمة السر في بيدر`، والمحتوى من `supabase/templates/recovery.html`.
+   - المهم أن يحتوي القالب على `{{ .Token }}` (الرمز)، لأن التطبيق يطلب رمزاً لا رابطاً.
+3. **مرسل بريد خاص (SMTP)** — ضروري: مرسل Supabase المجاني لا يرسل إلا لأعضاء فريقك، وبحد رسالتين تقريباً في الساعة.
+   - أنشئ حساباً مجانياً في **Brevo** (300 رسالة يومياً) أو **Resend** (3000 شهرياً).
+   - وثّق النطاق `baydar.tech` عندهم (يعطونك سجلات DNS تضيفها في Cloudflare)، حتى تُرسل الرسائل من `no-reply@baydar.tech` ولا تذهب إلى البريد المزعج.
+   - في Supabase: **Authentication → Emails → SMTP Settings → Enable custom SMTP**، وضع المضيف والمنفذ واسم المستخدم وكلمة السر من Brevo أو Resend، واسم المرسل `بيدر`.
+4. **Authentication → Rate Limits**: ارفع «emails per hour» إلى 30 مثلاً بعد تفعيل SMTP.
+5. **URL Configuration**: ضع `https://baydar.tech` في Site URL.
+
+**طرق الدخول قابلة للاختيار** بالمتغير `EXPO_PUBLIC_AUTH_METHODS`:
+
+| القيمة | ما يظهر |
+| --- | --- |
+| `email` (الافتراضي) | البريد فقط |
+| `email,phone` | الاثنان، ويختار المستخدم (الأول هو المختار مسبقاً) |
+| `phone` | الهاتف فقط |
+
+للموقع: **GitHub → Settings → Secrets and variables → Actions → Variables → New repository variable** باسم `EXPO_PUBLIC_AUTH_METHODS`. إن لم تضفه، يعمل البريد فقط. عندما يجهز واتساب، غيّره إلى `email,phone` وأعد النشر.
+
+### رمز التحقق على واتساب (أرخص من الرسائل النصية، لاحقاً)
+
+فعّل **Authentication → Providers → Phone** أولاً. للتجربة بلا تكلفة: أضف «أرقام اختبار» برمز ثابت، مثل `963911111111=123456`.
+
 
 يصل رمز التحقق على **واتساب** أولاً (نحو سنت واحد للرمز إلى سوريا). إن ضغط المستخدم «لم يصل؟ أرسله برسالة نصية» خلال 10 دقائق، يصله الرمز **برسالة نصية** عبر Infobip (نحو 10 سنتات). يقوم بذلك برنامج صغير على Supabase اسمه `send-otp` في `supabase/functions/send-otp`.
 
@@ -111,9 +139,12 @@
 
 ### اجعل نفسك مديراً
 
-سجّل حساباً عادياً من التطبيق برقمك، ثم في **SQL Editor** شغّل (ضع رقمك بالصيغة الدولية بلا +):
+سجّل حساباً عادياً من التطبيق، ثم في **SQL Editor** شغّل أحد السطرين:
 
 ```sql
+-- إن سجّلت بالبريد:
+update public.profiles set role = 'admin' where email = 'you@example.com';
+-- إن سجّلت بالهاتف (بالصيغة الدولية بلا +):
 update public.profiles set role = 'admin' where phone = '9639XXXXXXXX';
 ```
 

@@ -8,7 +8,8 @@ import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync, notify } from '../../../lib/confirm';
 import { checkPassword } from '../../../lib/password';
-import { formatPhone } from '../../../lib/phone';
+import { COUNTRIES, normalizePhone } from '../../../lib/phone';
+import { showLogin } from '../../../lib/login';
 import { colors } from '../../../lib/theme';
 import { errorText } from '../../../lib/useLoad';
 
@@ -17,6 +18,7 @@ export default function Account() {
   const [name, setName] = useState(profile?.full_name ?? '');
   const [gov, setGov] = useState(profile?.governorate ?? '');
   const [village, setVillage] = useState(profile?.village ?? '');
+  const [contact, setContact] = useState(profile?.contact_phone ?? '');
   const [cur, setCur] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -43,7 +45,7 @@ export default function Account() {
   return (
     <Screen size="form">
       <H1>حسابي</H1>
-      <P small muted>{formatPhone(profile.phone)}</P>
+      <P small muted>{showLogin(profile.phone ?? profile.email ?? '')}</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 
       <Card>
@@ -91,21 +93,31 @@ export default function Account() {
           {GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => setGov(g.name)} />)}
         </View>
         <Field label="القرية" value={village} onChangeText={setVillage} maxLength={60} />
+        {!profile.phone ? (
+          <Field label="رقم للتواصل (اختياري)" value={contact} onChangeText={setContact} keyboardType="phone-pad" maxLength={20}
+            hint="مع رمز الدولة، مثل 0933123456 لسوريا. يظهر للطبيب أو المهندس فقط بعد قبول طلبك." />
+        ) : null}
         <Button title="احفظ" variant="secondary" loading={busy === 'info'}
-          onPress={() => run('info', async () => { await api.updateMyProfile({ full_name: name.trim(), governorate: gov || null, village: village.trim() || null }); }, 'حُفظت معلوماتك.')} />
+          onPress={() => {
+            const c = contact.trim() ? normalizePhone(contact, COUNTRIES[0]) : null;
+            if (!profile.phone && contact.trim() && !c) { setMsg({ t: 'رقم التواصل غير صحيح، أو اتركه فارغاً.', ok: false }); return; }
+            run('info', async () => {
+              await api.updateMyProfile({ full_name: name.trim(), governorate: gov || null, village: village.trim() || null, ...(!profile.phone ? { contact_phone: c } : {}) });
+            }, 'حُفظت معلوماتك.');
+          }} />
       </Card>
 
       <Card>
         <H2>تغيير كلمة السر</H2>
         <Field label="كلمة السر الحالية" value={cur} onChangeText={setCur} secure textContentType="password" />
         <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" />
-        <PasswordMeter password={pw} phone={profile.phone} />
+        <PasswordMeter password={pw} phone={profile.phone ?? profile.email} />
         <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
         <Button title="غيّر كلمة السر" variant="secondary" loading={busy === 'pw'} onPress={() => {
-          const c = checkPassword(pw, profile.phone);
+          const c = checkPassword(pw, profile.phone ?? profile.email);
           if (!c.ok) { setMsg({ t: 'كلمة السر: ' + c.problems.join('، '), ok: false }); return; }
           if (pw !== pw2) { setMsg({ t: 'كلمتا السر غير متطابقتين.', ok: false }); return; }
-          run('pw', async () => { await api.changePassword(profile.phone ?? '', cur, pw); setCur(''); setPw(''); setPw2(''); }, 'تم تغيير كلمة السر.');
+          run('pw', async () => { await api.changePassword(profile.phone ?? profile.email ?? '', cur, pw); setCur(''); setPw(''); setPw2(''); }, 'تم تغيير كلمة السر.');
         }} />
       </Card>
 

@@ -63,11 +63,13 @@ jobs:
             supabase/migrations/20261213000400_land_scan.sql \
             supabase/migrations/20261213000500_close_anon_access.sql \
             supabase/migrations/20261213000600_otp_channel.sql \
+            supabase/migrations/20261213000700_email_login.sql \
             supabase/tests/10_rls_tests.sql \
             supabase/tests/20_poultry_weather_tests.sql \
             supabase/tests/30_land_scan_tests.sql \
             supabase/tests/40_anon_tests.sql \
-            supabase/tests/50_otp_channel_tests.sql; do
+            supabase/tests/50_otp_channel_tests.sql \
+            supabase/tests/60_email_login_tests.sql; do
             echo "::group::$f"
             psql -q -v ON_ERROR_STOP=1 -f "$f"
             echo "::endgroup::"

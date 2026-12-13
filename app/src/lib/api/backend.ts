@@ -11,19 +11,20 @@ export interface Backend {
   // --- auth
   currentUserId(): Promise<string | null>;
   onAuthChange(cb: AuthListener): () => void;
-  signUp(phone: string, password: string, meta: SignUpMeta): Promise<void>; // sends OTP
-  verifySignUp(phone: string, code: string): Promise<void>;
-  resendSignUpCode(phone: string): Promise<void>;
-  signIn(phone: string, password: string): Promise<void>;
-  requestPasswordReset(phone: string): Promise<void>; // sends OTP
-  verifyResetCode(phone: string, code: string): Promise<void>; // signs in temporarily
+  // `login` is either a phone number (digits, E.164 without +) or an email address.
+  signUp(login: string, password: string, meta: SignUpMeta): Promise<void>; // sends a 6-digit code
+  verifySignUp(login: string, code: string): Promise<void>;
+  resendSignUpCode(login: string): Promise<void>;
+  signIn(login: string, password: string): Promise<void>;
+  requestPasswordReset(login: string): Promise<void>; // sends a code
+  verifyResetCode(login: string, code: string): Promise<void>; // signs in temporarily
   setNewPassword(password: string): Promise<void>;
-  changePassword(phone: string, current: string, next: string): Promise<void>;
+  changePassword(login: string, current: string, next: string): Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
-  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available'>>): Promise<Profile>;
+  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone'>>): Promise<Profile>;
   requestVerification(licenceNumber: string): Promise<void>;
   // --- land
   listLands(): Promise<Land[]>;

@@ -30,6 +30,7 @@ export default function Welcome() {
           <P small>• طبيب بيطري موثّق: 0933333333</P>
           <P small>• مهندسة زراعية موثّقة: 0944444444</P>
           <P small>• صاحب مدجنة وفقاسة: 0922222222</P>
+          <P small>• بالبريد الإلكتروني: sami@baydar.tech</P>
           <P small>• مدير المنصة: 0900000000</P>
         </Card>
       ) : null}

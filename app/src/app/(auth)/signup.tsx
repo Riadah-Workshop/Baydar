@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../components/Icon3D';
+import { LoginInput, useLoginInput } from '../../components/LoginInput';
 import { Banner, Button, Card, Chip, Field, H1, H2, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
 import { GOVERNORATES } from '../../content/governorates';
 import { api, type SignUpMeta } from '../../lib/api';
@@ -28,15 +29,18 @@ export default function SignUp() {
   const [name, setName] = useState('');
   const [gov, setGov] = useState('');
   const [village, setVillage] = useState('');
-  const [country, setCountry] = useState(COUNTRIES[0]);
-  const [phone, setPhone] = useState('');
+  const id = useLoginInput();
+  // Email sign-ups may add a phone so the vet or agronomist can call after accepting a request.
+  const [cCountry, setCCountry] = useState(COUNTRIES[0]);
+  const [contact, setContact] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const e164 = normalizePhone(phone, country);
+  const login = id.login;
+  const contactE164 = contact.trim() ? normalizePhone(contact, cCountry) : null;
 
   const next = () => {
     setError(null);
@@ -51,8 +55,9 @@ export default function SignUp() {
 
   const submit = async () => {
     setError(null);
-    if (!e164) { setError('رقم الهاتف غير صحيح.'); return; }
-    const pc = checkPassword(pw, e164);
+    if (!login) { setError(id.invalidText); return; }
+    if (id.method === 'email' && contact.trim() && !contactE164) { setError('رقم التواصل غير صحيح، أو اتركه فارغاً.'); return; }
+    const pc = checkPassword(pw, login);
     if (!pc.ok) { setError('كلمة السر: ' + pc.problems.join('، ')); return; }
     if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
     if (!agree) { setError('يجب الموافقة على سياسة الخصوصية وشروط الاستخدام.'); return; }
@@ -60,11 +65,12 @@ export default function SignUp() {
       full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: who === 'poultry' ? 'member' : who,
       farms: who === 'member' ? farms : false, raises_livestock: who === 'member' ? live : false,
       keeps_poultry: who === 'poultry' || (who === 'member' && poultry),
+      ...(id.method === 'email' && contactE164 ? { contact_phone: contactE164 } : {}),
     };
     setBusy(true);
     try {
-      await api.signUp(e164, pw, meta);
-      router.push({ pathname: '/verify', params: { phone: e164 } });
+      await api.signUp(login, pw, meta);
+      router.push({ pathname: '/verify', params: { login } });
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -132,11 +138,18 @@ export default function SignUp() {
 
       {step === 4 && (
         <>
-          <H1>رقم الهاتف وكلمة السر</H1>
-          <PhoneField value={phone} onChangeText={setPhone} country={country} onCountry={setCountry} />
+          <H1>{id.methods.length > 1 ? 'طريقة الدخول وكلمة السر' : id.method === 'email' ? 'البريد الإلكتروني وكلمة السر' : 'رقم الهاتف وكلمة السر'}</H1>
+          <LoginInput state={id} />
+          {id.method === 'email' ? (
+            <>
+              <P small>رقم للتواصل (اختياري)</P>
+              <PhoneField value={contact} onChangeText={setContact} country={cCountry} onCountry={setCCountry} />
+              <P small muted>يظهر للطبيب أو المهندس فقط بعد أن يقبل طلبك، ليتصل بك.</P>
+            </>
+          ) : null}
           <Field label="كلمة السر" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="password-new"
             hint="8 أحرف أو أرقام على الأقل. جملة قصيرة تتذكرها أفضل من كلمة معقدة." />
-          <PasswordMeter password={pw} phone={e164} />
+          <PasswordMeter password={pw} phone={login} />
           <Field label="أعد كتابة كلمة السر" value={pw2} onChangeText={setPw2} secure textContentType="newPassword"
             error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)}
@@ -147,7 +160,9 @@ export default function SignUp() {
             <Text style={{ flex: 1, color: colors.inkSoft }}>أوافق على سياسة الخصوصية وشروط الاستخدام</Text>
           </Pressable>
           <Button title="أرسل رمز التحقق" onPress={submit} loading={busy} />
-          <P small muted>سيصلك رمز من 6 أرقام على واتساب لتأكيد أن الرقم لك. إن لم يكن لديك واتساب، اطلبه برسالة نصية من الشاشة التالية.</P>
+          <P small muted>{id.method === 'email'
+            ? 'سيصلك رمز من 6 أرقام على بريدك لتأكيد أنه لك. إن لم تجده، افحص مجلد الرسائل غير المرغوب فيها.'
+            : 'سيصلك رمز من 6 أرقام على واتساب لتأكيد أن الرقم لك. إن لم يكن لديك واتساب، اطلبه برسالة نصية من الشاشة التالية.'}</P>
         </>
       )}
     </Screen>

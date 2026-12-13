@@ -63,4 +63,19 @@ enroll_enabled = true
 verify_enabled = true
 
 [auth.email]
-enable_signup = false
+# Email sign-in (password + 6-digit code). Real users need a custom SMTP server (README).
+enable_signup = true
+enable_confirmations = true
+double_confirm_changes = true
+otp_length = 6
+otp_expiry = 3600
+max_frequency = "60s"
+
+# Arabic templates that send a code ({{ .Token }}) instead of a link. Paste the same files into the dashboard.
+[auth.email.template.confirmation]
+subject = "رمز تأكيد حسابك في بيدر"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "رمز استعادة كلمة السر في بيدر"
+content_path = "./supabase/templates/recovery.html"
