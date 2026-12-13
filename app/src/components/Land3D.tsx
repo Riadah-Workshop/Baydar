@@ -1,8 +1,8 @@
 // The plot drawn in 3D from its real elevation: shaded terrain, the boundary, marked spots, and the plan
 // (rows, holes, trees). Pure SVG, so it works on iPhone, Android and the web with no GPU dependency.
 // Drag sideways to turn it, up and down to tilt it.
-import React, { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
 import type { ElevationGrid } from '../lib/elevation';
 import { sampleZ } from '../lib/elevation';
@@ -25,16 +25,8 @@ export function Land3D({ poly, grid, pins = [], trees = [], rows = [], stage = '
 }) {
   const [angle, setAngle] = useState(-25);
   const [tilt, setTilt] = useState(55);
-  const start = useRef({ a: angle, t: tilt });
-  const pan = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
-    onPanResponderGrant: () => { start.current = { a: angle, t: tilt }; },
-    onPanResponderMove: (_, g) => {
-      setAngle(start.current.a + g.dx * 0.6);
-      setTilt(Math.max(15, Math.min(80, start.current.t - g.dy * 0.3)));
-    },
-  }), [angle, tilt]);
+  // Drag state lives in a ref and is only touched in the touch handlers.
+  const drag = useRef<{ x: number; y: number; a: number; t: number } | null>(null);
 
   const zs = grid.z.flat();
   const zMin = Math.min(...zs), zMax = Math.max(...zs);
@@ -99,7 +91,19 @@ export function Land3D({ poly, grid, pins = [], trees = [], rows = [], stage = '
 
   return (
     <View>
-      <View {...pan.panHandlers} accessible accessibilityLabel="مجسم الأرض ثلاثي الأبعاد. اسحب لتدويره." style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: '#EAF1F4' }}>
+      <View
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e: GestureResponderEvent) => { drag.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, a: angle, t: tilt }; }}
+        onResponderMove={(e: GestureResponderEvent) => {
+          const d = drag.current;
+          if (!d) return;
+          setAngle(d.a + (e.nativeEvent.pageX - d.x) * 0.6);
+          setTilt(Math.max(15, Math.min(80, d.t - (e.nativeEvent.pageY - d.y) * 0.3)));
+        }}
+        onResponderRelease={() => { drag.current = null; }}
+        accessible accessibilityLabel="مجسم الأرض ثلاثي الأبعاد. اسحب لتدويره." style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: '#EAF1F4' }}>
         <Svg width={width} height={height}>
           {cells.map((c, k) => <Polygon key={k} points={c.pts} fill={c.fill} stroke={c.fill} strokeWidth={0.6} />)}
           {stage !== 'land' && rows.map(([p, q], k) => (

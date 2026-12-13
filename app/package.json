@@ -24,7 +24,10 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "typescript": "~6.0.3",
+    "vitest": "^3.2.7"
   },
   "scripts": {
     "start": "expo start",
@@ -33,7 +36,9 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web && python3 scripts/postbuild-web.py dist",
-    "build:web-trial": "EXPO_PUBLIC_WEB_RESET_PATH=1 EXPO_PUBLIC_WEATHER_SNAPSHOT=1 expo export -p web && python3 scripts/postbuild-web.py dist && python3 scripts/weather-snapshot.py dist && python3 scripts/elevation-snapshot.py dist"
+    "build:web-trial": "EXPO_PUBLIC_WEB_RESET_PATH=1 EXPO_PUBLIC_WEATHER_SNAPSHOT=1 expo export -p web && python3 scripts/postbuild-web.py dist && python3 scripts/weather-snapshot.py dist && python3 scripts/elevation-snapshot.py dist",
+    "test": "TZ=Asia/Damascus vitest run",
+    "lint": "expo lint"
   },
   "private": true
 }
