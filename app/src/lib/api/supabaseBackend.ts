@@ -165,7 +165,9 @@ export function createSupabaseBackend(): Backend {
       if (opts?.everywhere) {
         // Revokes every refresh token of the account on the server; other phones are signed out within the hour
         // (when their access token ends). Needs the connection, so failures are shown instead of signing out half-way.
-        await run(sb.auth.signOut({ scope: 'global' }));
+        // signOut returns only { error }, so it can't go through run().
+        const { error } = await sb.auth.signOut({ scope: 'global' });
+        if (error) throw toAppError(error);
         return;
       }
       await sb.auth.signOut({ scope: 'local' });
