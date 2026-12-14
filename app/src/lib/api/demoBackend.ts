@@ -318,6 +318,11 @@ export function createDemoBackend(): Backend {
       const d = await load();
       checkLock(d, phone);
       const u = d.users.find((x) => matches(x, phone));
+      // Like Supabase: the right password for an account whose code was never entered.
+      const pending = d.pendingSignups[phone];
+      if (!u && pending && pending.pw === weakHash(password)) {
+        throw new AppError(isEmail(phone) ? 'لم يتم تأكيد البريد بعد. أدخل الرمز الذي وصلك على بريدك.' : 'لم يتم تأكيد رقم الهاتف بعد. أدخل الرمز الذي وصلك.', 'not_confirmed');
+      }
       if (!u || u.pw !== weakHash(password)) {
         fail(d, phone); await save();
         throw new AppError(isEmail(phone) ? 'البريد الإلكتروني أو كلمة السر غير صحيحة.' : 'رقم الهاتف أو كلمة السر غير صحيحة.', 'invalid_credentials');
@@ -349,7 +354,11 @@ export function createDemoBackend(): Backend {
       audit(d, 'password_changed', 'profile', u.id);
       await save();
     },
-    async signOut() { const d = await load(); d.session = null; await save(); emit(); },
+    async signOut(opts) {
+      const d = await load();
+      if (opts?.everywhere) audit(d, 'signed_out_everywhere', 'profile', d.session ?? '');
+      d.session = null; await save(); emit();
+    },
     async deleteAccount() {
       const { d, u } = await me();
       const id = u.id;

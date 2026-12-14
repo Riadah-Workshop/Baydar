@@ -186,8 +186,7 @@ export function withOffline(inner: Backend, store: Store = AsyncStorage) {
     return running;
   };
 
-  const wipe = async () => {
-    const u = user;
+  const wipe = async (u = user) => {
     jobs = jobs.filter((j) => j.owner !== u);
     await saveJobs();
     try {
@@ -207,8 +206,15 @@ export function withOffline(inner: Backend, store: Store = AsyncStorage) {
     return id;
   };
   backend.onAuthChange = (cb) => inner.onAuthChange((id) => { user = id; emit(); cb(id); });
-  backend.signOut = async () => { await wipe(); await inner.signOut(); user = null; emit(); };
-  backend.deleteAccount = async () => { await inner.deleteAccount(); await wipe(); user = null; emit(); };
+  backend.signOut = async (opts) => {
+    const u = user; // the sign-out below clears `user` through onAuthChange
+    // Signing out everywhere needs the server: do it first, so a failure leaves this phone signed in and its outbox intact.
+    if (opts?.everywhere) await inner.signOut(opts);
+    await wipe(u);
+    if (!opts?.everywhere) await inner.signOut();
+    user = null; emit();
+  };
+  backend.deleteAccount = async () => { const u = user; await inner.deleteAccount(); await wipe(u); user = null; emit(); };
 
   return {
     backend,

@@ -150,10 +150,10 @@ export default function SignUp() {
               <P small muted>يظهر للطبيب أو المهندس فقط بعد أن يقبل طلبك، ليتصل بك.</P>
             </>
           ) : null}
-          <Field label="كلمة السر" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="password-new"
+          <Field label="كلمة السر" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="new-password"
             hint="8 أحرف أو أرقام على الأقل. جملة قصيرة تتذكرها أفضل من كلمة معقدة." />
           <PasswordMeter password={pw} phone={login} />
-          <Field label="أعد كتابة كلمة السر" value={pw2} onChangeText={setPw2} secure textContentType="newPassword"
+          <Field label="أعد كتابة كلمة السر" value={pw2} onChangeText={setPw2} secure textContentType="newPassword" autoComplete="new-password"
             error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)}
             style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 }}>

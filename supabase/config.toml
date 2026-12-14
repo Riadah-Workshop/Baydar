@@ -29,6 +29,8 @@ minimum_password_length = 8
 password_requirements = ""
 
 [auth.rate_limit]
+# Emails per hour for the whole project (sign-up codes, reset codes, email change, notices). Applies with custom SMTP only.
+email_sent = 30
 sms_sent = 30
 sign_in_sign_ups = 30
 token_verifications = 30
@@ -69,7 +71,11 @@ verify_enabled = true
 # Email sign-in (password + 6-digit code). Real users need a custom SMTP server (README).
 enable_signup = true
 enable_confirmations = true
+# A new email must be confirmed by a code sent to the old address AND one sent to the new address.
 double_confirm_changes = true
+# Changing the password needs a sign-in from the last 24 hours. The app signs in again with the current
+# password just before (account screen), and the reset code is itself a fresh sign-in (forgot screen).
+secure_password_change = true
 otp_length = 6
 otp_expiry = 3600
 max_frequency = "60s"
@@ -82,6 +88,13 @@ content_path = "./supabase/templates/confirmation.html"
 [auth.email.template.recovery]
 subject = "رمز استعادة كلمة السر في بيدر"
 content_path = "./supabase/templates/recovery.html"
+
+# Security notice sent after any password change (account screen or reset), so an owner learns of a change they did not make.
+# Needs a Supabase CLI / Auth version with security notification emails; hosted: Authentication → Emails → Security notifications.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "تم تغيير كلمة السر في بيدر"
+content_path = "./supabase/templates/password_changed_notification.html"
 
 [functions.frost-alerts]
 # Called by the daily schedule with the x-cron-secret header, not by users.
