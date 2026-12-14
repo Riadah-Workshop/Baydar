@@ -21,6 +21,9 @@ function Gate() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
+      {/* Open to everyone, signed in or not (linked from sign-up, the website and the app stores). */}
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="terms" />
     </Stack>
   );
 }

@@ -162,6 +162,10 @@ export default function SignUp() {
             </View>
             <Text style={{ flex: 1, color: colors.inkSoft }}>أوافق على سياسة الخصوصية وشروط الاستخدام</Text>
           </Pressable>
+          <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+            <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>اقرأ سياسة الخصوصية</Text>
+            <Text accessibilityRole="link" onPress={() => router.push('/terms')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>اقرأ شروط الاستخدام</Text>
+          </View>
           <Button title="أرسل رمز التحقق" onPress={submit} loading={busy} />
           <P small muted>{id.method === 'email'
             ? 'سيصلك رمز من 6 أرقام على بريدك لتأكيد أنه لك. إن لم تجده، افحص مجلد الرسائل غير المرغوب فيها.'
