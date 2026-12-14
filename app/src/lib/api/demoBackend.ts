@@ -382,6 +382,31 @@ export function createDemoBackend(): Backend {
       await save();
       return next;
     },
+    async exportMyData() {
+      const { d, u } = await me();
+      const id = u.id;
+      const myAnimals = new Set(d.animals.filter((a) => a.owner_id === id).map((a) => a.id));
+      const myRequests = d.requests.filter((r) => r.requester_id === id || r.assignee_id === id);
+      const reqIds = new Set(myRequests.map((r) => r.id));
+      return {
+        format: 'baydar-export-1',
+        exported_at: now(),
+        profile: u.profile,
+        lands: d.lands.filter((x) => x.owner_id === id),
+        land_points: d.points.filter((x) => x.owner_id === id),
+        animals: d.animals.filter((x) => x.owner_id === id),
+        animal_events: d.events.filter((x) => myAnimals.has(x.animal_id) || x.created_by === id),
+        poultry_houses: d.houses.filter((x) => x.owner_id === id),
+        poultry_logs: d.plogs.filter((x) => x.owner_id === id),
+        hatch_batches: d.batches.filter((x) => x.owner_id === id),
+        money_entries: d.money.filter((x) => x.owner_id === id),
+        diagnoses: (d.diagnoses ?? []).filter((x) => x.owner_id === id),
+        questions: (d.questions ?? []).filter((x) => x.owner_id === id),
+        service_requests: myRequests,
+        request_messages: d.messages.filter((m) => reqIds.has(m.request_id)),
+        verification_documents: d.vdocs.filter((x) => x.user_id === id),
+      };
+    },
     async requestVerification(licence) {
       const { d, u } = await me();
       d.vdocs.push({ user_id: u.id, licence });

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
+import { DataExportCard } from '../../../components/DataExportCard';
 import { Badge, Banner, Button, Card, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
 import { PlacePicker } from '../../../components/PlacePicker';
 import { api, offline } from '../../../lib/api';
@@ -134,6 +135,8 @@ export default function Account() {
           run('pw', async () => { await api.changePassword(profile.phone ?? profile.email ?? '', cur, pw); setCur(''); setPw(''); setPw2(''); }, 'تم تغيير كلمة السر.');
         }} />
       </Card>
+
+      <DataExportCard />
 
       <Card>
         <H2>الخصوصية والأمان</H2>
