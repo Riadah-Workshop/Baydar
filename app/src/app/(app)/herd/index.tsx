@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Badge, Banner, Button, Card, Columns, Empty, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { MoneyCard } from '../../../components/MoneyCard';
 import { seasonIndex } from '../../../content/crops';
 import { SPECIES, VACCINES, ageLabel, isHolstein, speciesInfo } from '../../../content/livestock';
 import { api, type Species } from '../../../lib/api';
@@ -69,6 +70,7 @@ export default function Herd() {
       ) : null}
       </>
       </Columns>
+      <MoneyCard scope="herd" title="حسابات القطيع هذا الموسم" />
     </Screen>
   );
 }

@@ -12,6 +12,7 @@ export default function AppTabs() {
   const isPro = profile?.role === 'vet' || profile?.role === 'agronomist';
   const isAdmin = profile?.role === 'admin';
   const wide = useWide();
+  const hasFarm = profile?.role === 'member' && !!(profile.farms || profile.raises_livestock || profile.keeps_poultry);
   return (
     <Tabs
       // On a computer the sections move to a side menu; phones keep the bottom tabs.
@@ -31,6 +32,8 @@ export default function AppTabs() {
       <Tabs.Screen name="herd" options={{ title: 'قطيعي', href: profile?.raises_livestock ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="herd" color={String(color)} /> }} />
       <Tabs.Screen name="poultry" options={{ title: 'مدجنتي', href: profile?.keeps_poultry ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="poultry" color={String(color)} /> }} />
       <Tabs.Screen name="requests" options={{ title: isPro ? 'الطلبات' : 'طلباتي', href: isAdmin || profile?.role === 'seller' ? null : undefined, tabBarIcon: ({ color }) => <TabIcon name="requests" color={String(color)} /> }} />
+      {/* Money: in the side menu on computers; on phones it opens from the home screen and each section. */}
+      <Tabs.Screen name="money" options={{ title: 'حساباتي', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="money" color={String(color)} /> }} />
       <Tabs.Screen name="admin" options={{ title: 'الإدارة', href: isAdmin ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="admin" color={String(color)} /> }} />
       <Tabs.Screen name="account" options={{ title: 'حسابي', tabBarIcon: ({ color }) => <TabIcon name="account" color={String(color)} /> }} />
     </Tabs>

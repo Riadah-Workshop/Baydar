@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem, WeatherCard } from '../../../components/WeatherCard';
 import { Banner, Button, Card, Columns, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { MoneyCard } from '../../../components/MoneyCard';
 import { poultryHouseAdvice } from '../../../content/agroWeather';
 import { govPoint } from '../../../content/governorates';
 import { LAYER_VACCINES, SYSTEM_LABEL, VENT_LABEL, ageWeeks, designHouse, houseAdvice, houseKpi, lightingFor, standardHD } from '../../../content/poultry';
@@ -163,6 +164,7 @@ export default function HouseDetail() {
 
       </>
       </Columns>
+      <MoneyCard scope="poultry" targetId={id} title="حسابات هذا العنبر هذا الموسم" />
       <Button title="اطلب طبيباً بيطرياً لهذا العنبر" variant="secondary" onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'vet' } })} />
       <Button title="حذف العنبر" variant="danger" onPress={del} />
     </Screen>

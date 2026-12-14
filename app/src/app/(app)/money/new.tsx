@@ -1,0 +1,125 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { View } from 'react-native';
+import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { api, type Currency, type MoneyKind, type MoneyScope, type MoneyUnit } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { CATEGORY_LABEL, CURRENCIES, SCOPE_LABEL, UNIT_LABEL, categoriesFor, fmtMoney } from '../../../lib/money';
+import { toLatinDigits } from '../../../lib/phone';
+import { errorText, useLoad } from '../../../lib/useLoad';
+
+const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
+const num = (s: string) => { const v = parseFloat(toLatinDigits(s).replace(/[,٬\s]/g, '').replace('٫', '.')); return Number.isFinite(v) ? v : null; };
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const SUGGESTED_UNITS: Record<string, MoneyUnit[]> = {
+  seed: ['kg', 'bag'], fertilizer: ['bag', 'kg', 'ton'], feed: ['kg', 'ton', 'bag'], labour: ['day', 'hour', 'head'], fuel: ['litre'],
+  rent: ['dunam'], stock: ['head'], crop: ['kg', 'ton'], milk: ['litre', 'kg'], eggs: ['tray', 'egg'], hatching_eggs: ['tray', 'egg'],
+  chicks: ['head'], animal_sale: ['head', 'kg'], bird_sale: ['head', 'kg'], irrigation: ['litre', 'hour'],
+};
+
+export default function NewMoney() {
+  const { profile } = useAuth();
+  const params = useLocalSearchParams<{ kind?: MoneyKind; scope?: MoneyScope; target?: string }>();
+  const scopes: MoneyScope[] = [
+    ...(profile?.farms ? (['land'] as const) : []), ...(profile?.raises_livestock ? (['herd'] as const) : []),
+    ...(profile?.keeps_poultry ? (['poultry'] as const) : []), 'farm',
+  ];
+  const [kind, setKind] = useState<MoneyKind>(params.kind === 'income' ? 'income' : 'cost');
+  const [scope, setScope] = useState<MoneyScope>(params.scope && scopes.includes(params.scope) ? params.scope : scopes[0]);
+  const [target, setTarget] = useState<string | null>(typeof params.target === 'string' ? params.target : null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<Currency>('SYP');
+  const [moreCurrencies, setMoreCurrencies] = useState(false);
+  const [qty, setQty] = useState('');
+  const [unit, setUnit] = useState<MoneyUnit | null>(null);
+  const [when, setWhen] = useState<'today' | 'yesterday' | 'other'>('today');
+  const [date, setDate] = useState(iso(new Date()));
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const { data } = useLoad(async () => ({
+    lands: profile?.farms ? await api.listLands() : [],
+    houses: profile?.keeps_poultry ? await api.listHouses() : [],
+  }), [profile?.id]);
+  const targets = scope === 'land' ? (data?.lands ?? []).map((l) => ({ id: l.id, name: l.name }))
+    : scope === 'poultry' ? (data?.houses ?? []).map((h) => ({ id: h.id, name: h.name })) : [];
+  const cats = categoriesFor(kind, scope);
+  const units = category ? SUGGESTED_UNITS[category] ?? [] : [];
+
+  const pickScope = (s: MoneyScope) => { setScope(s); setTarget(null); setCategory(null); setUnit(null); };
+  const pickKind = (k: MoneyKind) => { setKind(k); setCategory(null); setUnit(null); };
+
+  const save = async () => {
+    setError(null);
+    const a = num(amount), q = qty ? num(qty) : null;
+    const day = when === 'today' ? iso(new Date()) : when === 'yesterday' ? iso(new Date(Date.now() - 864e5)) : toLatinDigits(date.trim());
+    if (!category) { setError(kind === 'cost' ? 'اختر نوع المصروف.' : 'اختر ماذا بعت.'); return; }
+    if (!a || a <= 0) { setError('اكتب المبلغ بالأرقام.'); return; }
+    if (scope === 'land' && !target) { setError('اختر الأرض.'); return; }
+    if (qty && (!q || q <= 0)) { setError('الكمية رقم أكبر من صفر، أو اتركها فارغة.'); return; }
+    if (q && !unit) { setError('اختر وحدة الكمية.'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) { setError('اكتب التاريخ هكذا: 2026-12-14'); return; }
+    setBusy(true);
+    try {
+      await api.addMoney({
+        kind, amount: a, currency, category, scope,
+        land_id: scope === 'land' ? target : null, house_id: scope === 'poultry' ? target : null, animal_id: null,
+        quantity: q, unit: q ? unit : null, occurred_on: day, note: note.trim() || null,
+      });
+      router.back();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  const shownCurrencies = moreCurrencies ? CURRENCIES : CURRENCIES.slice(0, 2);
+  return (
+    <Screen size="form">
+      <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
+      <H1>{kind === 'cost' ? 'مصروف جديد' : 'بيع جديد'}</H1>
+      {error ? <Banner tone="bad" text={error} /> : null}
+      <View style={wrap}>
+        <Chip label="مصروف" selected={kind === 'cost'} onPress={() => pickKind('cost')} />
+        <Chip label="بيع أو دخل" selected={kind === 'income'} onPress={() => pickKind('income')} />
+      </View>
+
+      <H2>على ماذا؟</H2>
+      <View style={wrap}>{scopes.map((s) => <Chip key={s} label={SCOPE_LABEL[s]} selected={scope === s} onPress={() => pickScope(s)} />)}</View>
+      {targets.length ? (
+        <View style={wrap}>
+          {scope === 'poultry' ? <Chip label="كل المدجنة" selected={!target} onPress={() => setTarget(null)} /> : null}
+          {targets.map((t) => <Chip key={t.id} label={t.name} selected={target === t.id} onPress={() => setTarget(t.id)} />)}
+        </View>
+      ) : null}
+
+      <H2>{kind === 'cost' ? 'نوع المصروف' : 'ماذا بعت؟'}</H2>
+      <View style={wrap}>{cats.map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} selected={category === c} onPress={() => { setCategory(c); setUnit(SUGGESTED_UNITS[c]?.[0] ?? null); }} />)}</View>
+
+      <Field label="المبلغ" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="مثال: 250000"
+        hint={num(amount) ? fmtMoney(num(amount)!, currency) : undefined} />
+      <View style={wrap}>
+        {shownCurrencies.map((c) => <Chip key={c.code} label={c.label} selected={currency === c.code} onPress={() => setCurrency(c.code)} />)}
+        {!moreCurrencies ? <Chip label="عملة أخرى" onPress={() => setMoreCurrencies(true)} /> : null}
+      </View>
+
+      {units.length ? (
+        <>
+          <Field label="الكمية (اختياري)" value={qty} onChangeText={setQty} keyboardType="decimal-pad" hint="لتعرف سعر الوحدة وتقارنه بين المواسم." />
+          <View style={wrap}>{units.map((u) => <Chip key={u} label={UNIT_LABEL[u]} selected={unit === u} onPress={() => setUnit(u)} />)}</View>
+        </>
+      ) : null}
+
+      <H2>متى؟</H2>
+      <View style={wrap}>
+        <Chip label="اليوم" selected={when === 'today'} onPress={() => setWhen('today')} />
+        <Chip label="أمس" selected={when === 'yesterday'} onPress={() => setWhen('yesterday')} />
+        <Chip label="تاريخ آخر" selected={when === 'other'} onPress={() => setWhen('other')} />
+      </View>
+      {when === 'other' ? <Field label="التاريخ" value={date} onChangeText={setDate} placeholder="2026-12-14" textAlign="left" /> : null}
+
+      <Field label="ملاحظة (اختياري)" value={note} onChangeText={setNote} maxLength={300} placeholder={kind === 'cost' ? 'مثال: سماد يوريا من التعاونية' : 'مثال: بيع للتاجر أبو أحمد'} />
+      <P small muted>لا يرى هذه الأرقام أحد غيرك.</P>
+      <Button title="احفظ" onPress={save} loading={busy} />
+    </Screen>
+  );
+}

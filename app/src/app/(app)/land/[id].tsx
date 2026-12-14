@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Banner, Button, Card, Columns, Confidence, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { MoneyCard } from '../../../components/MoneyCard';
 import { MONTHS, MONTHS_SHORT, STAGE_TEXT, recommend, seasonIndex, stageOf, taskFor, type Recommendation } from '../../../content/crops';
 import { ZONES, govPoint } from '../../../content/governorates';
 import { farmAdvice } from '../../../content/agroWeather';
@@ -112,6 +113,7 @@ export default function LandDetail() {
       })}
       </>
       </Columns>
+      <MoneyCard scope="land" targetId={id} title="حسابات هذه الأرض هذا الموسم" />
       <Button title="اطلب مهندساً زراعياً لهذه الأرض" variant="secondary"
         onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'agronomist', land: land.id } })} />
       <Button title="حذف الأرض" variant="danger" onPress={del} />

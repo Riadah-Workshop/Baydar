@@ -4,7 +4,7 @@ import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint,
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry,
 } from './types';
 import { isEmail } from '../login';
 
@@ -201,6 +201,27 @@ export function createSupabaseBackend(): Backend {
     },
 
     // ---- poultry
+    async listMoney(filter = {}) {
+      const id = await uid();
+      let q = sb.from('money_entries').select('*').eq('owner_id', id);
+      if (filter.from) q = q.gte('occurred_on', filter.from);
+      if (filter.to) q = q.lte('occurred_on', filter.to);
+      if (filter.scope) q = q.eq('scope', filter.scope);
+      if (filter.targetId && filter.scope === 'land') q = q.eq('land_id', filter.targetId);
+      if (filter.targetId && filter.scope === 'poultry') q = q.eq('house_id', filter.targetId);
+      if (filter.targetId && filter.scope === 'herd') q = q.eq('animal_id', filter.targetId);
+      const rows = (await run(q.order('occurred_on', { ascending: false }).order('created_at', { ascending: false }).limit(2000))) as MoneyEntry[];
+      // numeric columns arrive as strings
+      return rows.map((r) => ({ ...r, amount: Number(r.amount), quantity: r.quantity == null ? null : Number(r.quantity) }));
+    },
+    async addMoney(input) {
+      const owner_id = await uid();
+      const r = (await run(sb.from('money_entries').insert({ ...input, owner_id }).select('*').single())) as MoneyEntry;
+      return { ...r, amount: Number(r.amount), quantity: r.quantity == null ? null : Number(r.quantity) };
+    },
+    async deleteMoney(id) {
+      await run(sb.from('money_entries').delete().eq('id', id));
+    },
     async listHouses() {
       const id = await uid();
       return run(sb.from('poultry_houses').select('*').eq('owner_id', id).order('created_at', { ascending: false })) as Promise<PoultryHouse[]>;
