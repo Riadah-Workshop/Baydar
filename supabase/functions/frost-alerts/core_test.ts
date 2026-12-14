@@ -16,10 +16,13 @@ Deno.test('fields close together share one forecast; no location uses the govern
     { user_id: 'b', token: 'T2', place: 'الكرم', latitude: 34.69, longitude: 36.68, governorate: 'حمص' },
     { user_id: 'c', token: 'T3', place: null, latitude: null, longitude: null, governorate: 'حماة' },
     { user_id: 'd', token: 'T4', place: null, latitude: null, longitude: null, governorate: 'مكان غير معروف' },
+    { user_id: 'e', token: 'T5', place: null, latitude: null, longitude: null, governorate: 'إربد', country: 'JO' },
+    { user_id: 'f', token: 'T6', place: null, latitude: null, longitude: null, governorate: 'إربد', country: 'SY' }, // no such governorate in Syria
   ]);
-  assertEquals(pts.length, 2);
+  assertEquals(pts.length, 3);
   assertEquals(pts[0].recipients.length, 2);
   assertEquals(pts[1].recipients[0].place, 'محافظة حماة');
+  assertEquals(pts[2].lat, 32.6); // Irbid, Jordan
 });
 
 Deno.test('message wording', () => {

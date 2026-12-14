@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useSiteCountry } from '../../lib/siteCountry';
 import React, { useEffect, useState } from 'react';
 import { LoginInput, useLoginInput } from '../../components/LoginInput';
 import { Banner, Button, Field, H1, OtpInput, P, PasswordMeter, Screen } from '../../components/ui';
@@ -13,7 +14,8 @@ import { errorText } from '../../lib/useLoad';
 export default function Forgot() {
   const { setResetInProgress } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const id = useLoginInput();
+  const [siteCountry] = useSiteCountry();
+  const id = useLoginInput(siteCountry);
   const [e164, setE164] = useState('');
   const [code, setCode] = useState('');
   const [pw, setPw] = useState('');

@@ -9,6 +9,7 @@ import { ZONES, govPoint } from '../../../content/governorates';
 import { farmAdvice } from '../../../content/agroWeather';
 import { WeatherCard } from '../../../components/WeatherCard';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { colors } from '../../../lib/theme';
 import { errorText, useLoad } from '../../../lib/useLoad';
@@ -23,6 +24,7 @@ function Avatar({ r }: { r: Recommendation }) {
 }
 
 export default function LandDetail() {
+  const { profile } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: land, loading, error } = useLoad(() => api.getLand(id!), [id]);
   const [open, setOpen] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export default function LandDetail() {
   if (!land) return <Screen><Banner tone="bad" text={error ?? 'الأرض غير موجودة.'} /></Screen>;
 
   const recs = recommend(land);
-  const point = land.latitude != null && land.longitude != null ? { lat: land.latitude, lon: land.longitude } : govPoint(land.governorate);
+  const point = land.latitude != null && land.longitude != null ? { lat: land.latitude, lon: land.longitude } : govPoint(land.governorate, profile?.country);
   const now = seasonIndex();
   const growing = [...new Set([...land.previous_crops, ...recs.filter((r) => r.fit >= 60).slice(0, 4).map((r) => r.crop.code)])];
   const sowingNow = recs.filter((r) => r.fit >= 40 && stageOf(r.crop, now) === 'sow').map((r) => r.crop.code);

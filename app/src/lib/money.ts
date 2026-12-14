@@ -1,11 +1,20 @@
 import type { Currency, MoneyEntry, MoneyKind, MoneyScope, MoneyUnit } from './api/types';
 
 export const CURRENCIES: { code: Currency; label: string }[] = [
-  { code: 'SYP', label: 'ليرة سورية' }, { code: 'USD', label: 'دولار' }, { code: 'TRY', label: 'ليرة تركية' },
-  { code: 'IQD', label: 'دينار عراقي' }, { code: 'JOD', label: 'دينار أردني' }, { code: 'LBP', label: 'ليرة لبنانية' },
-  { code: 'SAR', label: 'ريال سعودي' }, { code: 'EGP', label: 'جنيه مصري' },
+  { code: 'SYP', label: 'ليرة سورية' }, { code: 'IQD', label: 'دينار عراقي' }, { code: 'JOD', label: 'دينار أردني' },
+  { code: 'LBP', label: 'ليرة لبنانية' }, { code: 'ILS', label: 'شيكل' }, { code: 'SAR', label: 'ريال سعودي' },
+  { code: 'AED', label: 'درهم إماراتي' }, { code: 'KWD', label: 'دينار كويتي' }, { code: 'QAR', label: 'ريال قطري' },
+  { code: 'BHD', label: 'دينار بحريني' }, { code: 'OMR', label: 'ريال عماني' }, { code: 'YER', label: 'ريال يمني' },
+  { code: 'EGP', label: 'جنيه مصري' }, { code: 'USD', label: 'دولار' }, { code: 'EUR', label: 'يورو' }, { code: 'TRY', label: 'ليرة تركية' },
 ];
-export const CURRENCY_SHORT: Record<Currency, string> = { SYP: 'ل.س', USD: '$', TRY: 'ل.ت', IQD: 'د.ع', JOD: 'د.أ', LBP: 'ل.ل', SAR: 'ر.س', EGP: 'ج.م' };
+export const CURRENCY_SHORT: Record<Currency, string> = {
+  SYP: 'ل.س', IQD: 'د.ع', JOD: 'د.أ', LBP: 'ل.ل', ILS: '₪', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', QAR: 'ر.ق', BHD: 'د.ب',
+  OMR: 'ر.ع', YER: 'ر.ي', EGP: 'ج.م', USD: '$', EUR: '€', TRY: 'ل.ت',
+};
+/** The farmer's own currency first, then the dollar, then the rest. */
+export const currenciesFor = (own: Currency) => [own, ...(own === 'USD' ? [] : ['USD' as Currency])]
+  .map((c) => CURRENCIES.find((x) => x.code === c)!)
+  .concat(CURRENCIES.filter((x) => x.code !== own && x.code !== 'USD'));
 
 export const CATEGORY_LABEL: Record<string, string> = {
   seed: 'بذار وشتول', fertilizer: 'سماد', pesticide: 'مبيدات', irrigation: 'ري (ماء أو مازوت المضخة)', feed: 'علف', medicine: 'أدوية ولقاحات',

@@ -3,6 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { colors } from '../lib/theme';
 import { Logo } from './Logo';
+import { CurrencySign } from './CurrencySign';
+import { countryOf, currencyOf, flagOf } from '../content/places';
 import { TabIcon, type TabIconName } from './TabIcon';
 
 const ROLE: Record<string, string> = { member: 'مزارع / مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع', admin: 'مدير المنصة' };
@@ -55,6 +57,11 @@ export function Sidebar({ state, descriptors, emitter, navigateToTab }: Props) {
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14, paddingHorizontal: 8, gap: 2 }}>
           <Text style={{ fontWeight: '700', color: colors.ink }} numberOfLines={1}>{profile.full_name}</Text>
           <Text style={{ fontSize: 12, color: colors.muted }}>{ROLE[profile.role]}{profile.governorate ? ` · ${profile.governorate}` : ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }} accessibilityLabel={`${countryOf(profile.country).name}، عملتك ${countryOf(profile.country).currency}`}>
+            <Text>{flagOf(profile.country ?? 'SY')}</Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>{countryOf(profile.country).name}</Text>
+            <CurrencySign currency={currencyOf(profile.country)} size={14} color={colors.wheat} />
+          </View>
         </View>
       ) : null}
     </View>

@@ -23,12 +23,12 @@ export const SPOT_LABELS = ['أ', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط'
 export async function loadLandModel(id: string): Promise<LandModel | null> {
   const land = await api.getLand(id);
   if (!land) return null;
-  const points = await api.listLandPoints(id);
+  const [points, me] = await Promise.all([api.listLandPoints(id), api.getMyProfile().catch(() => null)]);
   const corners = points.filter((p) => p.kind === 'corner').sort((a, b) => a.seq - b.seq);
   const ll = corners.map((c) => ({ lat: c.latitude, lon: c.longitude }));
   const origin = ll.length ? centroidLL(ll)
     : land.latitude != null && land.longitude != null ? { lat: land.latitude, lon: land.longitude }
-    : govPoint(land.governorate) ?? { lat: 34.8, lon: 38.9 };
+    : govPoint(land.governorate, me?.country) ?? { lat: 34.8, lon: 38.9 };
   const poly = ll.map((p) => toLocal(p, origin));
   const spots = points.filter((p) => p.kind !== 'corner').map((pt) => ({ pt, p: toLocal({ lat: pt.latitude, lon: pt.longitude }, origin) }));
   const grid = poly.length >= 3 ? await getElevation(origin, bounds(poly)) : null;

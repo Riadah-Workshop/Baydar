@@ -13,7 +13,8 @@ export type Profile = {
   phone: string | null; // verified sign-in phone
   email: string | null; // sign-in email
   contact_phone: string | null;
-  notify_frost?: boolean; // optional, typed by the user, shown to the pro after acceptance
+  notify_frost?: boolean;
+  country?: string; // 'SY', 'JO', … (Syria when missing) // optional, typed by the user, shown to the pro after acceptance
   governorate: string | null;
   village: string | null;
   role: AppRole;
@@ -98,7 +99,7 @@ export type RequestInput = Pick<ServiceRequest, 'kind' | 'urgent' | 'animal_id' 
 export type Message = { id: string; request_id: string; sender_id: string | null; body: string; created_at: string };
 export type Contact = { full_name: string; phone: string | null };
 export type Broadcast = {
-  id: string; governorate: string | null; title: string; body: string;
+  id: string; country?: string | null; governorate: string | null; title: string; body: string;
   audience: 'all' | 'farmers' | 'livestock' | 'pros'; created_at: string;
 };
 export type AuditEntry = { id: number; actor_id: string | null; action: string; entity: string; entity_id: string | null; created_at: string };
@@ -107,6 +108,7 @@ export type AdminStats = Record<
   'open_requests' | 'accepted_requests' | 'closed_requests' | 'animals' | 'lands', number> & { poultry?: number; birds?: number };
 
 export type SignUpMeta = {
+  country?: string;
   full_name: string;
   governorate: string;
   village?: string;
@@ -200,7 +202,7 @@ export class AppError extends Error {
 // --- farm money (private to the owner)
 export type MoneyKind = 'cost' | 'income';
 export type MoneyScope = 'farm' | 'land' | 'herd' | 'poultry';
-export type Currency = 'SYP' | 'USD' | 'TRY' | 'IQD' | 'JOD' | 'LBP' | 'SAR' | 'EGP';
+export type Currency = 'SYP' | 'IQD' | 'JOD' | 'LBP' | 'ILS' | 'SAR' | 'AED' | 'KWD' | 'QAR' | 'BHD' | 'OMR' | 'YER' | 'EGP' | 'USD' | 'EUR' | 'TRY';
 export type MoneyUnit = 'kg' | 'ton' | 'litre' | 'egg' | 'tray' | 'head' | 'bag' | 'hour' | 'day' | 'dunam';
 export type MoneyEntry = {
   id: string;

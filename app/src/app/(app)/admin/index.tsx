@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Badge, Banner, Button, Card, Chip, Empty, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
-import { GOVERNORATES } from '../../../content/governorates';
+import { PLACES, countryOf, flagOf } from '../../../content/places';
 import { api, type Broadcast, type Profile } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
@@ -24,7 +24,7 @@ function UserRow({ u, onChange, me }: { u: Profile; onChange: () => void; me: st
   return (
     <Card>
       <Row>
-        <View style={{ flex: 1 }}><H2>{u.full_name}</H2><P small muted>{u.phone ? formatPhone(u.phone) : u.email ?? '—'} · {u.governorate ?? '—'}</P></View>
+        <View style={{ flex: 1 }}><H2>{u.full_name}</H2><P small muted>{u.phone ? formatPhone(u.phone) : u.email ?? '—'} · {flagOf(u.country)} {u.governorate ?? '—'}</P></View>
         <Badge label={ROLE[u.role]} />
       </Row>
       <Row>
@@ -58,6 +58,7 @@ export default function Admin() {
   const audit = useLoad(() => api.adminAudit());
   const [bTitle, setBTitle] = useState('');
   const [bBody, setBBody] = useState('');
+  const [bCountry, setBCountry] = useState<string | null>(null);
   const [bGov, setBGov] = useState<string | null>(null);
   const [bAud, setBAud] = useState<Broadcast['audience']>('all');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
@@ -66,7 +67,7 @@ export default function Admin() {
   const sendBroadcast = async () => {
     if (bTitle.trim().length < 2 || bBody.trim().length < 2) { setMsg({ t: 'اكتب العنوان والنص.', ok: false }); return; }
     try {
-      await api.adminCreateBroadcast({ title: bTitle.trim(), body: bBody.trim(), governorate: bGov, audience: bAud });
+      await api.adminCreateBroadcast({ title: bTitle.trim(), body: bBody.trim(), governorate: bGov, audience: bAud, country: bCountry });
       setBTitle(''); setBBody(''); setMsg({ t: 'أُرسل التنبيه.', ok: true }); audit.reload();
     } catch (e) { setMsg({ t: errorText(e), ok: false }); }
   };
@@ -118,9 +119,15 @@ export default function Admin() {
             ))}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="كل المحافظات" selected={bGov === null} onPress={() => setBGov(null)} />
-            {GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={bGov === g.name} onPress={() => setBGov(g.name)} />)}
+            <Chip label="كل البلدان" selected={bCountry === null} onPress={() => { setBCountry(null); setBGov(null); }} />
+            {PLACES.map((c) => <Chip key={c.code} label={`${flagOf(c.code)} ${c.name}`} selected={bCountry === c.code} onPress={() => { setBCountry(c.code); setBGov(null); }} />)}
           </View>
+          {bCountry ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Chip label={`كل ${countryOf(bCountry).name}`} selected={bGov === null} onPress={() => setBGov(null)} />
+              {countryOf(bCountry).regions.map((g) => <Chip key={g.name} label={g.name} selected={bGov === g.name} onPress={() => setBGov(g.name)} />)}
+            </View>
+          ) : null}
           <Button title="أرسل التنبيه" onPress={sendBroadcast} />
         </>
       )}

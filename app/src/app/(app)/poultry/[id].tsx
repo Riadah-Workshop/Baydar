@@ -8,6 +8,7 @@ import { poultryHouseAdvice } from '../../../content/agroWeather';
 import { govPoint } from '../../../content/governorates';
 import { LAYER_VACCINES, SYSTEM_LABEL, VENT_LABEL, ageWeeks, designHouse, houseAdvice, houseKpi, lightingFor, standardHD } from '../../../content/poultry';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { toLatinDigits } from '../../../lib/phone';
 import { colors } from '../../../lib/theme';
@@ -31,6 +32,7 @@ function Stat({ v, t, tone }: { v: string; t: string; tone?: 'warn' | 'good' }) 
 }
 
 export default function HouseDetail() {
+  const { profile } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, error, reload } = useLoad(async () => {
     const h = await api.getHouse(id!);
@@ -50,7 +52,7 @@ export default function HouseDetail() {
   const { h, logs } = data;
   const k = houseKpi(h, logs);
   const advice = houseAdvice(h, logs);
-  const point = govPoint(h.governorate);
+  const point = govPoint(h.governorate, profile?.country);
   const loggedToday = logs[0]?.log_date === today();
   const last14 = logs.slice(0, 14).reverse();
   const spec = h.length_m && h.width_m ? designHouse({ birds: h.birds_placed, system: h.system, ventilation: h.ventilation, width: h.width_m }) : null;

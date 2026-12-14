@@ -4,8 +4,9 @@ import { View } from 'react-native';
 import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
 import { api, type Currency, type MoneyKind, type MoneyScope, type MoneyUnit } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { CATEGORY_LABEL, CURRENCIES, SCOPE_LABEL, UNIT_LABEL, categoriesFor, fmtMoney } from '../../../lib/money';
+import { CATEGORY_LABEL, SCOPE_LABEL, currenciesFor, UNIT_LABEL, categoriesFor, fmtMoney } from '../../../lib/money';
 import { toLatinDigits } from '../../../lib/phone';
+import { currencyOf } from '../../../content/places';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
@@ -29,7 +30,8 @@ export default function NewMoney() {
   const [target, setTarget] = useState<string | null>(typeof params.target === 'string' ? params.target : null);
   const [category, setCategory] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<Currency>('SYP');
+  const own = currencyOf(profile?.country);
+  const [currency, setCurrency] = useState<Currency>(own);
   const [moreCurrencies, setMoreCurrencies] = useState(false);
   const [qty, setQty] = useState('');
   const [unit, setUnit] = useState<MoneyUnit | null>(null);
@@ -72,7 +74,8 @@ export default function NewMoney() {
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  const shownCurrencies = moreCurrencies ? CURRENCIES : CURRENCIES.slice(0, 2);
+  const ordered = currenciesFor(own);
+  const shownCurrencies = moreCurrencies ? ordered : ordered.slice(0, 2);
   return (
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />

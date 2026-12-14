@@ -3,8 +3,9 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../components/Icon3D';
 import { LoginInput, useLoginInput } from '../../components/LoginInput';
-import { Banner, Button, Card, Chip, Field, H1, H2, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
-import { GOVERNORATES } from '../../content/governorates';
+import { Banner, Button, Card, Field, H1, H2, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
+import { PlacePicker } from '../../components/PlacePicker';
+import { useSiteCountry } from '../../lib/siteCountry';
 import { api, type SignUpMeta } from '../../lib/api';
 import { checkPassword } from '../../lib/password';
 import { COUNTRIES, normalizePhone } from '../../lib/phone';
@@ -27,11 +28,15 @@ export default function SignUp() {
   const [live, setLive] = useState(false);
   const [poultry, setPoultry] = useState(false);
   const [name, setName] = useState('');
+  const [siteCountry] = useSiteCountry();
+  const [countryPicked, setCountry] = useState<string | null>(null);
+  const country = countryPicked ?? siteCountry;
+  const id = useLoginInput(country);
   const [gov, setGov] = useState('');
   const [village, setVillage] = useState('');
-  const id = useLoginInput();
   // Email sign-ups may add a phone so the vet or agronomist can call after accepting a request.
-  const [cCountry, setCCountry] = useState(COUNTRIES[0]);
+  const [cPicked, setCCountry] = useState<(typeof COUNTRIES)[number] | null>(null);
+  const cCountry = cPicked ?? COUNTRIES.find((c) => c.code === country) ?? COUNTRIES[0];
   const [contact, setContact] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -62,7 +67,7 @@ export default function SignUp() {
     if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
     if (!agree) { setError('يجب الموافقة على سياسة الخصوصية وشروط الاستخدام.'); return; }
     const meta: SignUpMeta = {
-      full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: who === 'poultry' ? 'member' : who,
+      country, full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: who === 'poultry' ? 'member' : who,
       farms: who === 'member' ? farms : false, raises_livestock: who === 'member' ? live : false,
       keeps_poultry: who === 'poultry' || (who === 'member' && poultry),
       ...(id.method === 'email' && contactE164 ? { contact_phone: contactE164 } : {}),
@@ -126,12 +131,9 @@ export default function SignUp() {
         <>
           <H1>معلوماتك</H1>
           <Field label="الاسم" value={name} onChangeText={setName} textContentType="name" autoComplete="name" maxLength={80} />
-          <P small>المحافظة</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => setGov(g.name)} />)}
-          </View>
+          <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov} />
           <Field label="القرية أو البلدة (اختياري)" value={village} onChangeText={setVillage} maxLength={60} />
-          <P small muted>نستخدم المحافظة لإيصال طلبك إلى أقرب المختصين، ولا نعرض موقعك الدقيق لأحد.</P>
+          <P small muted>نستخدم البلد والمحافظة لإيصال طلبك إلى أقرب المختصين، ولا نعرض موقعك الدقيق لأحد.</P>
           <Button title="متابعة" onPress={next} />
         </>
       )}

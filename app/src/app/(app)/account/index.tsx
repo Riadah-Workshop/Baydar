@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Badge, Banner, Button, Card, Chip, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
-import { GOVERNORATES } from '../../../content/governorates';
+import { Badge, Banner, Button, Card, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
+import { PlacePicker } from '../../../components/PlacePicker';
 import { api, offline } from '../../../lib/api';
 import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
@@ -17,6 +17,7 @@ import { errorText } from '../../../lib/useLoad';
 export default function Account() {
   const { profile, refreshProfile, signOut } = useAuth();
   const [name, setName] = useState(profile?.full_name ?? '');
+  const [country, setCountry] = useState(profile?.country ?? 'SY');
   const [gov, setGov] = useState(profile?.governorate ?? '');
   const [village, setVillage] = useState(profile?.village ?? '');
   const [contact, setContact] = useState(profile?.contact_phone ?? '');
@@ -104,9 +105,7 @@ export default function Account() {
       <Card>
         <H2>معلوماتي</H2>
         <Field label="الاسم" value={name} onChangeText={setName} maxLength={80} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => setGov(g.name)} />)}
-        </View>
+        <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov} />
         <Field label="القرية" value={village} onChangeText={setVillage} maxLength={60} />
         {!profile.phone ? (
           <Field label="رقم للتواصل (اختياري)" value={contact} onChangeText={setContact} keyboardType="phone-pad" maxLength={20}
@@ -114,10 +113,10 @@ export default function Account() {
         ) : null}
         <Button title="احفظ" variant="secondary" loading={busy === 'info'}
           onPress={() => {
-            const c = contact.trim() ? normalizePhone(contact, COUNTRIES[0]) : null;
+            const c = contact.trim() ? normalizePhone(contact, COUNTRIES.find((x) => x.code === country) ?? COUNTRIES[0]) : null;
             if (!profile.phone && contact.trim() && !c) { setMsg({ t: 'رقم التواصل غير صحيح، أو اتركه فارغاً.', ok: false }); return; }
             run('info', async () => {
-              await api.updateMyProfile({ full_name: name.trim(), governorate: gov || null, village: village.trim() || null, ...(!profile.phone ? { contact_phone: c } : {}) });
+              await api.updateMyProfile({ full_name: name.trim(), country, governorate: gov || null, village: village.trim() || null, ...(!profile.phone ? { contact_phone: c } : {}) });
             }, 'حُفظت معلوماتك.');
           }} />
       </Card>

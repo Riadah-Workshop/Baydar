@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
-import { GOVERNORATES, ZONES } from '../../../content/governorates';
+import { ZONES } from '../../../content/governorates';
+import { regionZone } from '../../../content/places';
+import { PlacePicker } from '../../../components/PlacePicker';
 import { CROPS } from '../../../content/crops';
 import { api, type Irrigation, type Land } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -20,7 +22,7 @@ export default function NewLand() {
   const [village, setVillage] = useState(profile?.village ?? '');
   const [area, setArea] = useState('');
   const [irr, setIrr] = useState<Irrigation>('rainfed');
-  const [zone, setZone] = useState<number>(GOVERNORATES.find((g) => g.name === profile?.governorate)?.defaultZone ?? 2);
+  const [zone, setZone] = useState<number>(regionZone(profile?.country, profile?.governorate) ?? 2);
   const [ph, setPh] = useState('');
   const [ec, setEc] = useState('');
   const [om, setOm] = useState('');
@@ -55,8 +57,8 @@ export default function NewLand() {
       <H1>أرض جديدة</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <Field label="اسم الأرض" value={name} onChangeText={setName} maxLength={60} />
-      <H2>المكان</H2>
-      <View style={wrap}>{GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => { setGov(g.name); setZone(g.defaultZone); }} />)}</View>
+      <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null} regionTitle="المكان"
+        onRegion={(r) => { setGov(r); setZone(regionZone(profile?.country, r) ?? zone); }} />
       <Field label="القرية (اختياري)" value={village} onChangeText={setVillage} />
       <Button title={point ? 'تم تحديد موقع الأرض ✓' : 'حدد موقع الأرض من هاتفي (اختياري)'} variant="secondary"
         onPress={async () => { setLocMsg(null); const r = await pickLocation(); if (r.ok) setPoint(r.point); setLocMsg(r.message); }} />

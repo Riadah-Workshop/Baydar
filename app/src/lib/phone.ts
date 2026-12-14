@@ -2,12 +2,19 @@ export type Country = { code: string; dial: string; name: string; localPrefix?: 
 
 export const COUNTRIES: Country[] = [
   { code: 'SY', dial: '963', name: 'سوريا', localPrefix: '0', nationalLength: 9 },
+  { code: 'IQ', dial: '964', name: 'العراق', localPrefix: '0', nationalLength: 10 },
   { code: 'JO', dial: '962', name: 'الأردن', localPrefix: '0', nationalLength: 9 },
   { code: 'LB', dial: '961', name: 'لبنان', localPrefix: '0', nationalLength: 8 },
-  { code: 'IQ', dial: '964', name: 'العراق', localPrefix: '0', nationalLength: 10 },
-  { code: 'TR', dial: '90', name: 'تركيا', localPrefix: '0', nationalLength: 10 },
+  { code: 'PS', dial: '970', name: 'فلسطين', localPrefix: '0', nationalLength: 9 },
   { code: 'SA', dial: '966', name: 'السعودية', localPrefix: '0', nationalLength: 9 },
+  { code: 'AE', dial: '971', name: 'الإمارات', localPrefix: '0', nationalLength: 9 },
+  { code: 'KW', dial: '965', name: 'الكويت', localPrefix: '', nationalLength: 8 },
+  { code: 'QA', dial: '974', name: 'قطر', localPrefix: '', nationalLength: 8 },
+  { code: 'BH', dial: '973', name: 'البحرين', localPrefix: '', nationalLength: 8 },
+  { code: 'OM', dial: '968', name: 'عُمان', localPrefix: '', nationalLength: 8 },
+  { code: 'YE', dial: '967', name: 'اليمن', localPrefix: '0', nationalLength: 9 },
   { code: 'EG', dial: '20', name: 'مصر', localPrefix: '0', nationalLength: 10 },
+  { code: 'TR', dial: '90', name: 'تركيا', localPrefix: '0', nationalLength: 10 },
 ];
 
 const ARABIC_DIGITS: Record<string, string> = {

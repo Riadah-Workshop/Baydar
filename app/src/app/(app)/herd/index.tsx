@@ -21,7 +21,7 @@ export default function Herd() {
   const counts = (s: Species) => (data ?? []).filter((a) => a.species === s).reduce((n, a) => n + a.head_count, 0);
   const list = (data ?? []).filter((a) => !filter || a.species === filter);
   const { profile } = useAuth();
-  const point = govPoint(profile?.governorate);
+  const point = govPoint(profile?.governorate, profile?.country);
   const kinds = [...new Set((data ?? []).map((a) => a.species))];
   const holstein = (data ?? []).some((a) => a.species === 'cattle' && isHolstein(a.breed));
 
