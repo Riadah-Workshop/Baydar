@@ -60,7 +60,7 @@ export type Animal = {
   notes: string | null;
   created_at: string;
 };
-export type AnimalInput = Omit<Animal, 'id' | 'owner_id' | 'created_at' | 'isolated'>;
+export type AnimalInput = (Omit<Animal, 'id' | 'owner_id' | 'created_at' | 'isolated'>) & { id?: string }; // id chosen on the phone when saved offline
 
 export type AnimalEvent = {
   id: string;
@@ -74,7 +74,7 @@ export type AnimalEvent = {
   created_by: string | null;
   created_at: string;
 };
-export type AnimalEventInput = Omit<AnimalEvent, 'id' | 'created_by' | 'created_at'>;
+export type AnimalEventInput = (Omit<AnimalEvent, 'id' | 'created_by' | 'created_at'>) & { id?: string }; // id chosen on the phone when saved offline
 
 export type ServiceRequest = {
   id: string;
@@ -166,7 +166,7 @@ export type HatchBatch = {
   notes: string | null;
   created_at: string;
 };
-export type HatchBatchInput = Pick<HatchBatch, 'name' | 'source_house_id' | 'set_on' | 'eggs_set' | 'notes'>;
+export type HatchBatchInput = (Pick<HatchBatch, 'name' | 'source_house_id' | 'set_on' | 'eggs_set' | 'notes'>) & { id?: string }; // id chosen on the phone when saved offline
 export type HatchBatchPatch = Partial<Pick<HatchBatch, 'infertile' | 'hatched' | 'status' | 'notes'>>;
 
 // ---- land scan
@@ -186,7 +186,7 @@ export type LandPoint = {
   photo_url?: string | null; // resolved for display (signed URL, or local in demo)
   created_at: string;
 };
-export type LandPointInput = Pick<LandPoint, 'land_id' | 'kind' | 'seq' | 'latitude' | 'longitude' | 'altitude_m' | 'accuracy_m' | 'note'>;
+export type LandPointInput = (Pick<LandPoint, 'land_id' | 'kind' | 'seq' | 'latitude' | 'longitude' | 'altitude_m' | 'accuracy_m' | 'note'>) & { id?: string }; // id chosen on the phone when saved offline
 /** A photo taken on the phone: local file URI, and base64 for the demo backend only. */
 export type PhotoInput = { uri: string; base64?: string | null };
 
@@ -219,5 +219,5 @@ export type MoneyEntry = {
   note: string | null;
   created_at: string;
 };
-export type MoneyInput = Omit<MoneyEntry, 'id' | 'owner_id' | 'created_at'>;
+export type MoneyInput = Omit<MoneyEntry, 'id' | 'owner_id' | 'created_at'> & { id?: string };
 export type MoneyFilter = { from?: string; to?: string; scope?: MoneyScope; targetId?: string };

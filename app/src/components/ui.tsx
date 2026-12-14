@@ -8,6 +8,7 @@ import { COUNTRIES, type Country } from '../lib/phone';
 import { STRENGTH_LABEL, checkPassword } from '../lib/password';
 import { colors, font, radius, space } from '../lib/theme';
 import { FORM_MAX, PAGE_MAX, useWide } from '../lib/layout';
+import { OfflineBar } from './OfflineBar';
 
 export function Screen({ children, scroll = true, padded = true, size = 'page' }: {
   children: React.ReactNode; scroll?: boolean; padded?: boolean;
@@ -23,6 +24,7 @@ export function Screen({ children, scroll = true, padded = true, size = 'page' }
   );
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
+      <OfflineBar />
       {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">{inner}</ScrollView> : inner}
     </SafeAreaView>
   );

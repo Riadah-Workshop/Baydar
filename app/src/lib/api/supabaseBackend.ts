@@ -70,9 +70,17 @@ export function createSupabaseBackend(): Backend {
     },
   });
 
+  // With no signal an expired session cannot refresh, but the farmer has not signed out:
+  // keep working with the stored session (reads come from the phone, writes wait in the outbox).
+  const storageKey = `sb-${new URL(config.supabaseUrl).hostname.split('.')[0]}-auth-token`;
+  const sessionUser = async () => {
+    const { data, error } = await sb.auth.getSession();
+    if (data.session) return data.session.user.id;
+    if (!error) return null;
+    try { return (JSON.parse((await secureStorage.getItem(storageKey)) ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null; } catch { return null; }
+  };
   const uid = async () => {
-    const { data } = await sb.auth.getSession();
-    const id = data.session?.user.id;
+    const id = await sessionUser();
     if (!id) throw new AppError('انتهت الجلسة. سجّل الدخول مرة أخرى.', 'no_session');
     return id;
   };
@@ -81,8 +89,7 @@ export function createSupabaseBackend(): Backend {
     mode: 'supabase',
 
     async currentUserId() {
-      const { data } = await sb.auth.getSession();
-      return data.session?.user.id ?? null;
+      return sessionUser();
     },
     onAuthChange(cb: AuthListener) {
       const { data } = sb.auth.onAuthStateChange((_e, session) => cb(session?.user.id ?? null));
