@@ -12,13 +12,14 @@ import { COUNTRIES, normalizePhone } from '../../lib/phone';
 import { colors } from '../../lib/theme';
 import { errorText } from '../../lib/useLoad';
 
-type Who = 'member' | 'poultry' | 'vet' | 'agronomist' | 'seller';
+// 'seller' stays a valid role in the database, but it has no screens yet, so sign-up does not offer it.
+// Add it back here once the seller screens exist.
+type Who = 'member' | 'poultry' | 'vet' | 'agronomist';
 const WHO: { id: Who; title: string; sub: string }[] = [
   { id: 'member', title: 'مزارع أو مربي مواشي', sub: 'أدير أرضي أو قطيعي' },
   { id: 'poultry', title: 'صاحب مدجنة بياض أو فقاسة', sub: 'أتابع العنابر وإنتاج البيض والتفقيس' },
   { id: 'vet', title: 'طبيب بيطري', sub: 'أستقبل طلبات المعالجة' },
   { id: 'agronomist', title: 'مهندس زراعي', sub: 'أستقبل طلبات الاستشارة' },
-  { id: 'seller', title: 'بائع بذار وأعلاف ومستلزمات', sub: 'أعرض منتجاتي للمزارعين' },
 ];
 
 export default function SignUp() {

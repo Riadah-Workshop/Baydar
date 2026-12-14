@@ -60,6 +60,25 @@ async function run<R extends { data: unknown; error: unknown }>(p: PromiseLike<R
   return data;
 }
 
+/** Private buckets whose files sit in the owner's folder ("<user id>/..."). Storage does not cascade with the account. */
+const USER_BUCKETS = ['verification', 'land-photos', 'diagnosis-photos'] as const;
+
+/** Every file under a folder, sub-folders included (storage lists one level at a time). */
+async function listFiles(sb: SupabaseClient, bucket: string, folder: string): Promise<string[]> {
+  const out: string[] = [];
+  const page = 1000;
+  for (let offset = 0; ; offset += page) {
+    const items = (await run(sb.storage.from(bucket).list(folder, { limit: page, offset }))) ?? [];
+    for (const f of items) {
+      const path = `${folder}/${f.name}`;
+      // A folder has no id.
+      if (!f.id) out.push(...(await listFiles(sb, bucket, path)));
+      else out.push(path);
+    }
+    if (items.length < page) return out;
+  }
+}
+
 export function createSupabaseBackend(): Backend {
   const sb: SupabaseClient = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
@@ -137,6 +156,13 @@ export function createSupabaseBackend(): Backend {
       await sb.auth.signOut({ scope: 'local' });
     },
     async deleteAccount() {
+      // Files first, while the user can still reach their own folder: verification documents,
+      // land scan photos and diagnosis photos. If this fails the account stays, so the user can try again.
+      const id = await uid();
+      for (const bucket of USER_BUCKETS) {
+        const paths = await listFiles(sb, bucket, id);
+        for (let i = 0; i < paths.length; i += 100) await run(sb.storage.from(bucket).remove(paths.slice(i, i + 100)));
+      }
       await run(sb.rpc('delete_my_account'));
       await sb.auth.signOut({ scope: 'local' });
     },
