@@ -296,6 +296,10 @@ export function Landing() {
         <View style={{ width: '100%', maxWidth: MAX, alignSelf: 'center', flexDirection: wide ? 'row' : 'column', gap: 8, justifyContent: 'space-between' }}>
           <Text style={{ color: '#E7E2D3', fontWeight: '700' }}>بيدر · مشروع إنساني مجاني</Text>
           <Text style={{ color: '#A9B3AA', fontSize: 13 }}>توصيات بيدر إرشادية ولا تغني عن الطبيب البيطري والمهندس الزراعي.</Text>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: '#E7E2D3', fontSize: 13, textDecorationLine: 'underline' }}>سياسة الخصوصية</Text>
+            <Text accessibilityRole="link" onPress={() => router.push('/terms')} style={{ color: '#E7E2D3', fontSize: 13, textDecorationLine: 'underline' }}>شروط الاستخدام</Text>
+          </View>
         </View>
       </View>
     </ScrollView>

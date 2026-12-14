@@ -20,8 +20,14 @@ export interface Backend {
   verifyResetCode(login: string, code: string): Promise<void>; // signs in temporarily
   setNewPassword(password: string): Promise<void>;
   changePassword(login: string, current: string, next: string): Promise<void>;
-  signOut(): Promise<void>;
+  /** `everywhere` also ends the sessions on the user's other phones and browsers. */
+  signOut(opts?: { everywhere?: boolean }): Promise<void>;
   deleteAccount(): Promise<void>;
+  // Email accounts change their address with a code sent to the current address and one sent to the new one
+  // (Supabase "secure email change"). Nothing changes until the codes are entered.
+  requestEmailChange(currentEmail: string, password: string, newEmail: string): Promise<void>; // checks the password, sends the codes
+  resendEmailChange(newEmail: string): Promise<void>;
+  confirmEmailChange(currentEmail: string, currentCode: string, newEmail: string, newCode: string): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
   updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost' | 'country'>>): Promise<Profile>;

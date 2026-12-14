@@ -5,6 +5,7 @@ import { Icon3D } from '../../../components/Icon3D';
 import { DataExportCard } from '../../../components/DataExportCard';
 import { Badge, Banner, Button, Card, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
 import { PlacePicker } from '../../../components/PlacePicker';
+import { ChangeEmailCard } from '../../../components/ChangeEmailCard';
 import { api, offline } from '../../../lib/api';
 import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
@@ -51,6 +52,15 @@ export default function Account() {
     const n = offline.status().pending;
     if (n && !(await confirmAsync('تغييرات لم تُرسل', `${n} تغيير لم يصل إلى الخادم بعد (لا يوجد اتصال). إذا خرجت الآن ستضيع.`, 'اخرج وامسحها'))) return;
     await signOut();
+  };
+  // A lost or shared phone: end every session of the account, this one included.
+  const signOutEverywhere = async () => {
+    if (!(await confirmAsync('الخروج من كل الأجهزة', 'سيُطلب تسجيل الدخول من جديد على هذا الهاتف وعلى كل هاتف أو متصفح دخلت منه. استخدمه إن فقدت هاتفاً أو دخلت من جهاز غيرك.', 'اخرج من الكل'))) return;
+    await offline.sync();
+    const n = offline.status().pending;
+    if (n && !(await confirmAsync('تغييرات لم تُرسل', `${n} تغيير لم يصل إلى الخادم بعد (لا يوجد اتصال). إذا خرجت الآن ستضيع.`, 'اخرج وامسحها'))) return;
+    setBusy('all'); setMsg(null);
+    try { await signOut({ everywhere: true }); } catch (e) { setMsg({ t: errorText(e), ok: false }); setBusy(null); }
   };
   return (
     <Screen size="form">
@@ -122,12 +132,19 @@ export default function Account() {
           }} />
       </Card>
 
+      {profile.email && !profile.phone ? (
+        <ChangeEmailCard currentEmail={profile.email} onChanged={async (e) => {
+          await refreshProfile();
+          setMsg({ t: `تغيّر بريدك إلى ${e}. استخدمه للدخول من الآن.`, ok: true });
+        }} />
+      ) : null}
+
       <Card>
         <H2>تغيير كلمة السر</H2>
-        <Field label="كلمة السر الحالية" value={cur} onChangeText={setCur} secure textContentType="password" />
-        <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" />
+        <Field label="كلمة السر الحالية" value={cur} onChangeText={setCur} secure textContentType="password" autoComplete="current-password" />
+        <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="new-password" />
         <PasswordMeter password={pw} phone={profile.phone ?? profile.email} />
-        <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
+        <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure textContentType="newPassword" autoComplete="new-password" error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
         <Button title="غيّر كلمة السر" variant="secondary" loading={busy === 'pw'} onPress={() => {
           const c = checkPassword(pw, profile.phone ?? profile.email);
           if (!c.ok) { setMsg({ t: 'كلمة السر: ' + c.problems.join('، '), ok: false }); return; }
@@ -144,9 +161,14 @@ export default function Account() {
         <P small>• موقعك يظهر على مستوى القرية فقط.</P>
         <P small>• جلستك محفوظة بشكل مشفّر على هاتفك.</P>
         <P small>• تستطيع حذف حسابك وكل بياناتك في أي وقت.</P>
+        <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+          <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>سياسة الخصوصية</Text>
+          <Text accessibilityRole="link" onPress={() => router.push('/terms')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>شروط الاستخدام</Text>
+        </View>
       </Card>
 
       <Button title="تسجيل الخروج" variant="secondary" onPress={safeSignOut} />
+      <Button title="تسجيل الخروج من كل الأجهزة" variant="ghost" loading={busy === 'all'} onPress={signOutEverywhere} />
 
       <Card style={{ borderColor: colors.badBg }}>
         <H2>حذف الحساب</H2>

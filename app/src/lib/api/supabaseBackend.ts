@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
 import { config } from '../config';
 import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
@@ -88,6 +89,14 @@ export function createSupabaseBackend(): Backend {
       detectSessionInUrl: false,
     },
   });
+  // On phones, refresh the session only while the app is open (Supabase's advice for React Native):
+  // a refresh timer in the background is cut by the system and can fail at the next start.
+  if (Platform.OS !== 'web') {
+    AppState.addEventListener('change', (s) => {
+      if (s === 'active') void sb.auth.startAutoRefresh();
+      else void sb.auth.stopAutoRefresh();
+    });
+  }
 
   // With no signal an expired session cannot refresh, but the farmer has not signed out:
   // keep working with the stored session (reads come from the phone, writes wait in the outbox).
@@ -146,13 +155,45 @@ export function createSupabaseBackend(): Backend {
     async setNewPassword(password) {
       await run(sb.auth.updateUser({ password }));
     },
+    async requestEmailChange(currentEmail, password, newEmail) {
+      // Re-authenticate first, as for a password change (OWASP ASVS 2.1.5 / 3.7.1).
+      await run(sb.auth.signInWithPassword({ email: currentEmail, password }));
+      const { error } = await sb.auth.updateUser({ email: newEmail });
+      if (error) {
+        const e = error as { message?: string; code?: string };
+        if (e.code === 'email_exists' || /already (been )?registered|already exists/i.test(e.message ?? '')) {
+          throw new AppError('هذا البريد مستخدم في حساب آخر.', 'exists');
+        }
+        throw toAppError(error);
+      }
+    },
+    async resendEmailChange(newEmail) {
+      await run(sb.auth.resend({ type: 'email_change', email: newEmail }));
+    },
+    async confirmEmailChange(currentEmail, currentCode, newEmail, newCode) {
+      const changed = async () => (await sb.auth.getUser()).data.user?.email?.toLowerCase() === newEmail;
+      // The new address's code first: when "secure email change" is off in the dashboard it is the only code.
+      await run(sb.auth.verifyOtp({ email: newEmail, token: newCode, type: 'email_change' }));
+      if (await changed()) return;
+      if (!currentCode) throw new AppError('أدخل أيضاً الرمز الذي وصل إلى بريدك الحالي.', 'bad_otp');
+      await run(sb.auth.verifyOtp({ email: currentEmail, token: currentCode, type: 'email_change' }));
+      if (!(await changed())) throw new AppError('لم يكتمل تغيير البريد. اطلب رمزين جديدين وحاول مرة أخرى.', 'bad_otp');
+    },
     async changePassword(login, current, next) {
       // Re-authenticate before changing the password (OWASP ASVS 2.1.5).
       if (isEmail(login)) await run(sb.auth.signInWithPassword({ email: login, password: current }));
       else await run(sb.auth.signInWithPassword({ phone: plus(login), password: current }));
       await run(sb.auth.updateUser({ password: next }));
     },
-    async signOut() {
+    async signOut(opts) {
+      if (opts?.everywhere) {
+        // Revokes every refresh token of the account on the server; other phones are signed out within the hour
+        // (when their access token ends). Needs the connection, so failures are shown instead of signing out half-way.
+        // signOut returns only { error }, so it can't go through run().
+        const { error } = await sb.auth.signOut({ scope: 'global' });
+        if (error) throw toAppError(error);
+        return;
+      }
       await sb.auth.signOut({ scope: 'local' });
     },
     async deleteAccount() {

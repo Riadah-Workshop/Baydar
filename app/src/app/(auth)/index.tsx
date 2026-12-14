@@ -21,6 +21,10 @@ export default function Welcome() {
         <Button title="إنشاء حساب جديد" onPress={() => router.push('/signup')} />
         <Button title="تسجيل الدخول" variant="secondary" onPress={() => router.push('/login')} />
       </View>
+      <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'center' }}>
+        <Button title="سياسة الخصوصية" variant="ghost" onPress={() => router.push('/privacy')} />
+        <Button title="شروط الاستخدام" variant="ghost" onPress={() => router.push('/terms')} />
+      </View>
       {api.mode === 'demo' ? (
         <Card>
           <Banner tone="good" text="نسخة تجريبية: البيانات تُحفظ على هذا الجهاز فقط، ولا تصل رسائل حقيقية." />

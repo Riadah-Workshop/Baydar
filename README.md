@@ -56,6 +56,7 @@
    10. `supabase/migrations/20261214001000_photo_diagnosis.sql` (التشخيص بالصورة وحده اليومي)
    11. `supabase/migrations/20261214001100_countries.sql` (البلدان وعملاتها، وفصل الطلبات والتنبيهات حسب البلد)
    12. `supabase/migrations/20261214001200_ask_baydar.sql` (أسئلة «اسأل بيدر» وحدّها اليومي)
+   13. `supabase/migrations/20261214001300_login_change.sql` (يحدّث بريد الملف الشخصي بعد تغيير البريد من «حسابي»)
    14. `supabase/migrations/20261214001400_data_export.sql` (زر «نزّل نسخة من بياناتي» في «حسابي»)
 3. الدخول **بالبريد الإلكتروني** الآن (مجاني)، وبالهاتف لاحقاً. التفاصيل في قسم «الدخول بالبريد الإلكتروني» أدناه.
 4. افتح **Authentication → Policies / Settings** واضبط:
@@ -100,17 +101,20 @@
 
 يسجّل المستخدم ببريده وكلمة سر، فيصله **رمز من 6 أرقام** على بريده، يكتبه في التطبيق. نسيان كلمة السر بالطريقة نفسها. يمكنه أيضاً إضافة رقم هاتف **للتواصل فقط** (يراه الطبيب أو المهندس بعد قبول الطلب)، ولا يُستخدم للدخول.
 
-1. **Authentication → Sign In / Providers → Email**: فعّله، وفعّل **Confirm email**، واجعل **Email OTP Length** = 6.
+1. **Authentication → Sign In / Providers → Email**: فعّله، وفعّل **Confirm email** و**Secure email change** و**Secure password change**، واجعل **Email OTP Length** = 6.
 2. **Authentication → Emails → Templates**:
    - **Confirm signup**: العنوان `رمز تأكيد حسابك في بيدر`، والمحتوى انسخه من `supabase/templates/confirmation.html`.
    - **Reset password**: العنوان `رمز استعادة كلمة السر في بيدر`، والمحتوى من `supabase/templates/recovery.html`.
    - المهم أن يحتوي القالب على `{{ .Token }}` (الرمز)، لأن التطبيق يطلب رمزاً لا رابطاً.
+   - **Change email address**: العنوان `رمز تغيير بريدك في بيدر`، والمحتوى من `supabase/templates/email_change.html`. يستخدمه «حسابي ← تغيير البريد الإلكتروني»: يصل رمز إلى البريد القديم ورمز إلى الجديد (فعّل **Secure email change**).
+   - **Security notifications → Email address changed**: فعّله، والعنوان `تغيّر بريد حسابك في بيدر`، والمحتوى من `supabase/templates/email_changed_notification.html`.
 3. **مرسل بريد خاص (SMTP)** — ضروري: مرسل Supabase المجاني لا يرسل إلا لأعضاء فريقك، وبحد رسالتين تقريباً في الساعة.
    - أنشئ حساباً مجانياً في **Brevo** (300 رسالة يومياً) أو **Resend** (3000 شهرياً).
    - وثّق النطاق `baydar.tech` عندهم (يعطونك سجلات DNS تضيفها في Cloudflare)، حتى تُرسل الرسائل من `no-reply@baydar.tech` ولا تذهب إلى البريد المزعج.
    - في Supabase: **Authentication → Emails → SMTP Settings → Enable custom SMTP**، وضع المضيف والمنفذ واسم المستخدم وكلمة السر من Brevo أو Resend، واسم المرسل `بيدر`.
 4. **Authentication → Rate Limits**: ارفع «emails per hour» إلى 30 مثلاً بعد تفعيل SMTP.
 5. **URL Configuration**: ضع `https://baydar.tech` في Site URL، وأضف في Redirect URLs: `https://baydar.tech/**` و`baydar://` و`baydar://**` (رابط التطبيق). القيم نفسها في `supabase/config.toml`، لكن ذلك الملف لا يغيّر المشروع الحي.
+6. **Authentication → Emails → Security notifications → Password changed**: فعّله، والعنوان `تم تغيير كلمة السر في بيدر`، والمحتوى من `supabase/templates/password_changed_notification.html`. يصل المستخدمَ بريد كلما تغيّرت كلمة سره، فيعرف إن غيّرها غيره.
 
 **طرق الدخول قابلة للاختيار** بالمتغير `EXPO_PUBLIC_AUTH_METHODS`:
 
@@ -310,7 +314,7 @@ npm run build:web
 3. في **App Store Connect** املأ:
    - **الوصف والصور** بالعربية.
    - **الخصوصية (Privacy Nutrition Label)**: الاسم، ورقم الهاتف، والموقع التقريبي (المحافظة)، وكلها «مرتبطة بالمستخدم» و«لتشغيل التطبيق فقط»، وبلا تتبّع.
-   - **رابط سياسة الخصوصية**: مطلوب. اكتبها مع مختص قانوني.
+   - **رابط سياسة الخصوصية**: مطلوب: `https://baydar.tech/privacy` (والشروط في `/terms`). النص في `app/src/content/legal.ts`، وفيه نقاط `[TO FILL: …]` يجب استكمالها ومراجعتها مع مختص قانوني قبل النشر.
    - **حساب تجريبي للمراجعين**: أعطِ آبل رقماً من أرقام الاختبار ورمزه وكلمة سره في «App Review Information».
 4. **حذف الحساب** موجود داخل التطبيق (حسابي ← حذف الحساب)، وهو شرط من آبل لكل تطبيق فيه تسجيل.
 
@@ -371,7 +375,7 @@ npm run build:web
 - شاشة تفعيل التحقق الثنائي للمديرين.
 - العمل الكامل بلا إنترنت مع المزامنة.
 - قراءة الشاشات بالصوت، ورقم واتساب.
-- نص سياسة الخصوصية وشروط الاستخدام (يحتاج مختصاً قانونياً).
+- استكمال نقاط `[TO FILL: …]` في سياسة الخصوصية وشروط الاستخدام (`app/src/content/legal.ts`) ومراجعتهما مع مختص قانوني.
 - اختبار على أجهزة آيفون وأندرويد حقيقية قبل النشر.
 
 ## الاختبارات

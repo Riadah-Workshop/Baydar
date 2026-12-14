@@ -103,9 +103,9 @@ export default function Forgot() {
       )}
       {step === 3 && (
         <>
-          <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="password-new" />
+          <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="new-password" />
           <PasswordMeter password={pw} phone={e164} />
-          <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure textContentType="newPassword" error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
+          <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure textContentType="newPassword" autoComplete="new-password" error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
           <Button title="احفظ كلمة السر" onPress={save} loading={busy} />
         </>
       )}
