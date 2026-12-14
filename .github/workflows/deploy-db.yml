@@ -1,4 +1,13 @@
-# Updates the live Supabase project when database files or server functions change on main.
+# Updates the live Supabase project: database files and server functions.
+# Runs only by hand (Actions → Update database → Run workflow), never on a push, and waits for
+# approval in the GitHub environment "production" (Settings → Environments → production →
+# Required reviewers). If that environment does not exist yet, GitHub creates it with no reviewers,
+# so set it up before the first run.
+#
+# BEFORE RUNNING: make sure a recent backup of the live database exists (Supabase daily backups on a
+# paid plan, or a manual backup taken just before). This workflow takes no backup itself, and must not
+# upload a database dump as an artifact: the repository is public, so artifacts can be downloaded.
+#
 # 1. New files in supabase/migrations are applied in order (each in one transaction; files run by hand
 #    before are recognised and only recorded). 2. The server functions are deployed.
 # Needs repository secrets (Settings → Secrets and variables → Actions):
@@ -8,9 +17,6 @@
 name: Update database
 
 on:
-  push:
-    branches: [main]
-    paths: ['supabase/migrations/**', 'supabase/functions/**', 'supabase/scripts/**']
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +30,8 @@ jobs:
   migrate:
     name: Apply new database files
     runs-on: ubuntu-latest
+    # Waits for the reviewers set on this environment. The functions job runs only after this one.
+    environment: production
     env:
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:

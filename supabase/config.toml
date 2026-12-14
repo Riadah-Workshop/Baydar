@@ -14,8 +14,11 @@ major_version = 16
 
 [auth]
 enabled = true
-site_url = "baydar://"
-additional_redirect_urls = ["http://localhost:8081"]
+# Links in emails open the website. The app's own deep link (scheme "baydar" in app/app.json) and the
+# local web build stay allowed as redirect targets. Set the same values in the dashboard
+# (Authentication → URL Configuration): this file only drives the local CLI setup.
+site_url = "https://baydar.tech"
+additional_redirect_urls = ["https://baydar.tech/**", "baydar://", "baydar://**", "http://localhost:8081"]
 # Access tokens live 1 hour; refresh tokens rotate and cannot be reused.
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
