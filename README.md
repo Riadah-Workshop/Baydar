@@ -56,6 +56,7 @@
    10. `supabase/migrations/20261214001000_photo_diagnosis.sql` (التشخيص بالصورة وحده اليومي)
    11. `supabase/migrations/20261214001100_countries.sql` (البلدان وعملاتها، وفصل الطلبات والتنبيهات حسب البلد)
    12. `supabase/migrations/20261214001200_ask_baydar.sql` (أسئلة «اسأل بيدر» وحدّها اليومي)
+   13. `supabase/migrations/20261214001300_login_change.sql` (يحدّث بريد الملف الشخصي بعد تغيير البريد من «حسابي»)
 3. الدخول **بالبريد الإلكتروني** الآن (مجاني)، وبالهاتف لاحقاً. التفاصيل في قسم «الدخول بالبريد الإلكتروني» أدناه.
 4. افتح **Authentication → Policies / Settings** واضبط:
    - الحد الأدنى لكلمة السر: **8**.
@@ -104,6 +105,8 @@
    - **Confirm signup**: العنوان `رمز تأكيد حسابك في بيدر`، والمحتوى انسخه من `supabase/templates/confirmation.html`.
    - **Reset password**: العنوان `رمز استعادة كلمة السر في بيدر`، والمحتوى من `supabase/templates/recovery.html`.
    - المهم أن يحتوي القالب على `{{ .Token }}` (الرمز)، لأن التطبيق يطلب رمزاً لا رابطاً.
+   - **Change email address**: العنوان `رمز تغيير بريدك في بيدر`، والمحتوى من `supabase/templates/email_change.html`. يستخدمه «حسابي ← تغيير البريد الإلكتروني»: يصل رمز إلى البريد القديم ورمز إلى الجديد (فعّل **Secure email change**).
+   - **Security notifications → Email address changed**: فعّله، والعنوان `تغيّر بريد حسابك في بيدر`، والمحتوى من `supabase/templates/email_changed_notification.html`.
 3. **مرسل بريد خاص (SMTP)** — ضروري: مرسل Supabase المجاني لا يرسل إلا لأعضاء فريقك، وبحد رسالتين تقريباً في الساعة.
    - أنشئ حساباً مجانياً في **Brevo** (300 رسالة يومياً) أو **Resend** (3000 شهرياً).
    - وثّق النطاق `baydar.tech` عندهم (يعطونك سجلات DNS تضيفها في Cloudflare)، حتى تُرسل الرسائل من `no-reply@baydar.tech` ولا تذهب إلى البريد المزعج.
