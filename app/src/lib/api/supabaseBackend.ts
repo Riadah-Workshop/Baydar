@@ -216,6 +216,22 @@ export function createSupabaseBackend(): Backend {
       const id = await uid();
       return run(sb.from('profiles').update(patch).eq('id', id).select('*').single()) as Promise<Profile>;
     },
+    async exportMyData() {
+      const data = (await run(sb.rpc('export_my_data'))) as Record<string, unknown>;
+      // Photos stay in private storage: add download links that work for 7 days.
+      const withLinks = async (key: string, bucket: string, pathKey: string) => {
+        const rows = (data[key] as Record<string, unknown>[] | undefined) ?? [];
+        const paths = rows.map((r) => r[pathKey]).filter((p): p is string => typeof p === 'string' && !!p);
+        if (!paths.length) return;
+        const { data: links } = await sb.storage.from(bucket).createSignedUrls(paths, 7 * 24 * 3600);
+        const byPath = new Map((links ?? []).map((l) => [l.path, l.signedUrl]));
+        data[key] = rows.map((r) => (typeof r[pathKey] === 'string' && byPath.get(r[pathKey] as string) ? { ...r, photo_download_link: byPath.get(r[pathKey] as string) } : r));
+      };
+      await withLinks('land_points', 'land-photos', 'photo_path');
+      await withLinks('diagnoses', 'diagnosis-photos', 'photo_path');
+      await withLinks('verification_documents', 'verification', 'storage_path');
+      return data;
+    },
     async requestVerification(licenceNumber) {
       const id = await uid();
       await run(sb.from('verification_documents').insert({ user_id: id, doc_type: 'syndicate_card', licence_number: licenceNumber }));
