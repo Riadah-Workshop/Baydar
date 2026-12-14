@@ -4,7 +4,7 @@ import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis,
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis, Question,
 } from './types';
 import { isEmail } from '../login';
 
@@ -224,6 +224,20 @@ export function createSupabaseBackend(): Backend {
       }
       const d = data as Diagnosis;
       return { ...d, photo_url: input.uri ?? null };
+    },
+    async ask(question, spoken) {
+      const { data, error } = await sb.functions.invoke('ask', { body: { question, spoken } });
+      if (error) {
+        const ctx = (error as { context?: Response }).context;
+        const j = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+        if (j?.error?.message) throw new AppError(j.error.message, j.error.code ?? 'unknown');
+        throw new AppError('تعذّر الاتصال. الأسئلة تحتاج إنترنت.', 'network');
+      }
+      return data as Question;
+    },
+    async listQuestions() {
+      const id = await uid();
+      return (await run(sb.from('questions').select('*').eq('owner_id', id).order('created_at', { ascending: false }).limit(50))) as Question[];
     },
     async listDiagnoses() {
       const id = await uid();

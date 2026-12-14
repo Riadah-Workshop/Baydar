@@ -1,6 +1,6 @@
 import type {
   AdminStats, Animal, AnimalEvent, AnimalEventInput, AnimalInput, AuditEntry, Broadcast, Contact,
-  Land, LandInput, Message, MoneyEntry, Diagnosis, DiagnoseInput, MoneyFilter, MoneyInput, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
+  Land, LandInput, Message, MoneyEntry, Diagnosis, DiagnoseInput, Question, MoneyFilter, MoneyInput, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
 } from './types';
 
 export type AuthListener = (userId: string | null) => void;
@@ -66,6 +66,9 @@ export interface Backend {
   listDiagnoses(): Promise<Diagnosis[]>; // newest first, photo_url resolved
   deleteDiagnosis(id: string): Promise<void>;
   diagnosisQuota(): Promise<number>; // photos left today
+  // --- Ask Baydar (needs internet; limited per day)
+  ask(question: string, spoken: boolean): Promise<Question>;
+  listQuestions(): Promise<Question[]>;
   // --- requests
   listRequests(): Promise<ServiceRequest[]>;
   getRequest(id: string): Promise<ServiceRequest | null>;

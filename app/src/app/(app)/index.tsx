@@ -132,6 +132,18 @@ export default function Home() {
         </Card>
       ) : null}
 
+      {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? (
+        <Card onPress={() => router.push('/ask')}>
+          <Row>
+            <Text style={{ fontSize: 34 }}>🎙️</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <H2>اسأل بيدر</H2>
+              <P small>قل سؤالك واسمع الجواب، أو استمع إلى الدروس.</P>
+            </View>
+          </Row>
+        </Card>
+      ) : null}
+
       {profile.role === 'member' ? <RemindersCard profile={profile} /> : null}
 
       {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? <MoneyCard scope="farm" title="حساباتي هذا الموسم" all /> : null}
