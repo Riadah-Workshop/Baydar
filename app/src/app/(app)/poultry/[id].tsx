@@ -164,6 +164,7 @@ export default function HouseDetail() {
 
       </>
       </Columns>
+      <Button title="صوّر طيراً مريضاً" variant="secondary" onPress={() => router.push({ pathname: '/diagnose', params: { subject: 'poultry', house: id } })} />
       <MoneyCard scope="poultry" targetId={id} title="حسابات هذا العنبر هذا الموسم" />
       <Button title="اطلب طبيباً بيطرياً لهذا العنبر" variant="secondary" onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'vet' } })} />
       <Button title="حذف العنبر" variant="danger" onPress={del} />

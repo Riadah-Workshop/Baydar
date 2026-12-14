@@ -113,6 +113,7 @@ export default function LandDetail() {
       })}
       </>
       </Columns>
+      <Button title="صوّر مشكلة في هذه الأرض" variant="secondary" onPress={() => router.push({ pathname: '/diagnose', params: { subject: 'plant', land: id } })} />
       <MoneyCard scope="land" targetId={id} title="حسابات هذه الأرض هذا الموسم" />
       <Button title="اطلب مهندساً زراعياً لهذه الأرض" variant="secondary"
         onPress={() => router.push({ pathname: '/requests/new', params: { kind: 'agronomist', land: land.id } })} />

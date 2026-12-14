@@ -221,3 +221,36 @@ export type MoneyEntry = {
 };
 export type MoneyInput = Omit<MoneyEntry, 'id' | 'owner_id' | 'created_at'> & { id?: string };
 export type MoneyFilter = { from?: string; to?: string; scope?: MoneyScope; targetId?: string };
+
+// --- photo diagnosis
+export type DiagnosisSubject = 'plant' | 'animal' | 'poultry';
+export type DiagnosisCause = { name: string; likelihood: number; why: string };
+export type DiagnosisResult = {
+  usable: boolean;
+  retake_tip: string | null;
+  causes: DiagnosisCause[];
+  first_steps: string[];
+  prevent: string[];
+  urgent: boolean;
+  report_to_authorities: boolean;
+  expert: 'vet' | 'agronomist' | null;
+  summary: string;
+};
+export type Diagnosis = {
+  id: string;
+  owner_id: string;
+  subject: DiagnosisSubject;
+  label: string | null;
+  note: string | null;
+  land_id: string | null;
+  animal_id: string | null;
+  house_id: string | null;
+  photo_path: string | null;
+  photo_url?: string | null; // temporary link to the private photo
+  result: DiagnosisResult;
+  created_at: string;
+};
+export type DiagnoseInput = Pick<Diagnosis, 'subject' | 'label' | 'note'> & Partial<Pick<Diagnosis, 'land_id' | 'animal_id' | 'house_id'>> & {
+  image: string; // JPEG base64 (no data: prefix), at most about 1600 px
+  uri?: string; // local copy, for showing the photo right away
+};

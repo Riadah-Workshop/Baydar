@@ -175,6 +175,7 @@ export default function AnimalDetail() {
           <Button title="حذف السجل" variant="danger" onPress={del} />
         </>
       ) : null}
+      <Button title="صوّر المشكلة" variant="secondary" onPress={() => router.push({ pathname: '/diagnose', params: { subject: 'animal', animal: a.id, label: speciesInfo(a.species).name } })} />
     </Screen>
   );
 }

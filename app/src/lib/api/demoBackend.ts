@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
+  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
 } from './types';
 import { isEmail } from '../login';
 
@@ -32,6 +32,7 @@ type DB = {
   batches: HatchBatch[];
   points: LandPoint[];
   money: MoneyEntry[];
+  diagnoses?: Diagnosis[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
   failed: Record<string, { count: number; until: number }>;
@@ -152,6 +153,29 @@ function seed(): DB {
   return {
     users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points, money: seedMoney(farmer, poul),
     session: null, pendingSignups: {}, failed: {},
+  };
+}
+
+/** The trial has no AI: it shows a fixed example so the screens can be tried. */
+function sampleDiagnosis(s: DiagnosisSubject): DiagnosisResult {
+  if (s === 'plant') return {
+    usable: true, retake_tip: null, urgent: false, report_to_authorities: false, expert: 'agronomist',
+    summary: 'مثال تجريبي: البقع البنية ذات الحلقات على الأوراق السفلى تشبه اللفحة المبكرة.',
+    causes: [
+      { name: 'اللفحة المبكرة (ألترناريا)', likelihood: 65, why: 'بقع بنية بحلقات متداخلة تبدأ من الأوراق السفلى.' },
+      { name: 'نقص البوتاسيوم', likelihood: 20, why: 'اصفرار حواف الأوراق قد يشبهها.' },
+    ],
+    first_steps: ['أزل الأوراق المصابة واحرقها، ولا تتركها في الأرض.', 'اسقِ عند الجذور صباحاً، لا على الأوراق.', 'استشر مهندساً قبل الرش، واتبع نشرة المبيد.'],
+    prevent: ['دورة زراعية: لا تزرع البندورة أو البطاطا في المكان نفسه سنتين.', 'تباعد بين النباتات ليجف الهواء بينها.'],
+  };
+  return {
+    usable: true, retake_tip: null, urgent: s === 'poultry', report_to_authorities: false, expert: 'vet',
+    summary: s === 'poultry' ? 'مثال تجريبي: خمول وتجمع الطيور قد يدل على مرض تنفسي أو برد.' : 'مثال تجريبي: الإسهال عند الحملان له أسباب عدة، أهمها الطفيليات والتسمم المعوي.',
+    causes: s === 'poultry'
+      ? [{ name: 'مرض تنفسي مزمن (مايكوبلازما)', likelihood: 45, why: 'عطاس وإفرازات من الأنف مع خمول.' }, { name: 'برد وسوء تهوية', likelihood: 30, why: 'تجمع الطيور قرب بعضها في ليلة باردة.' }]
+      : [{ name: 'طفيليات معوية (كوكسيديا)', likelihood: 45, why: 'إسهال عند الصغار بعد الفطام.' }, { name: 'التسمم المعوي', likelihood: 30, why: 'شائع عند تغيير العلف فجأة.' }],
+    first_steps: ['اعزل الحيوانات أو الطيور المريضة عن الباقي.', 'قدّم ماءً نظيفاً دائماً.', 'اطلب طبيباً بيطرياً، ولا تعطِ دواءً دون استشارته.'],
+    prevent: ['التزم بجدول اللقاحات.', 'نظّف المكان والمعالف والمشارب.'],
   };
 }
 
@@ -323,6 +347,7 @@ export function createDemoBackend(): Backend {
       d.plogs = d.plogs.filter((x) => x.owner_id !== id);
       d.batches = d.batches.filter((x) => x.owner_id !== id);
       d.money = d.money.filter((x) => x.owner_id !== id);
+      d.diagnoses = (d.diagnoses ?? []).filter((x) => x.owner_id !== id);
       d.animals = d.animals.filter((x) => x.owner_id !== id);
       d.events = d.events.filter((x) => !myAnimals.has(x.animal_id));
       d.requests = d.requests.filter((x) => x.requester_id !== id).map((r) => (r.assignee_id === id ? { ...r, assignee_id: null } : r));
@@ -491,6 +516,26 @@ export function createDemoBackend(): Backend {
     },
 
     // ---- poultry: owner only (admins read), same as the database rules
+    async diagnose(input) {
+      const { d, p } = await me();
+      await new Promise((r) => setTimeout(r, 900));
+      const today = (d.diagnoses ?? []).filter((x) => x.owner_id === p.id && Date.now() - Date.parse(x.created_at) < 864e5).length;
+      if (today >= 10) throw new AppError('وصلت إلى حد الصور اليومي. حاول غداً، أو اطلب مختصاً من «طلباتي».', 'quota');
+      const x: Diagnosis = {
+        id: uuid(), owner_id: p.id, subject: input.subject, label: input.label, note: input.note,
+        land_id: input.land_id ?? null, animal_id: input.animal_id ?? null, house_id: input.house_id ?? null,
+        photo_path: null, photo_url: input.uri ?? null, result: sampleDiagnosis(input.subject), created_at: now(),
+      };
+      // the trial keeps the photo only in this session (it is not stored on the device)
+      d.diagnoses = [{ ...x, photo_url: null }, ...(d.diagnoses ?? [])].slice(0, 30); await save();
+      return x;
+    },
+    async listDiagnoses() { const { d, p } = await me(); return (d.diagnoses ?? []).filter((x) => x.owner_id === p.id); },
+    async deleteDiagnosis(id) { const { d, p } = await me(); d.diagnoses = (d.diagnoses ?? []).filter((x) => !(x.id === id && x.owner_id === p.id)); await save(); },
+    async diagnosisQuota() {
+      const { d, p } = await me();
+      return Math.max(0, 10 - (d.diagnoses ?? []).filter((x) => x.owner_id === p.id && Date.now() - Date.parse(x.created_at) < 864e5).length);
+    },
     async registerPushToken() { /* the trial has no server alerts */ },
     async listMoney(filter = {}) {
       const { d, p } = await me(); // owner only: admins do not see anyone's money

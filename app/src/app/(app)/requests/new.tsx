@@ -9,13 +9,13 @@ import { errorText, useLoad } from '../../../lib/useLoad';
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
 
 export default function NewRequest() {
-  const params = useLocalSearchParams<{ kind?: string; animal?: string; land?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; animal?: string; land?: string; urgent?: string; description?: string }>();
   const { profile } = useAuth();
   const [kind, setKind] = useState<RequestKind>(params.kind === 'agronomist' || (!profile?.raises_livestock && profile?.farms) ? 'agronomist' : 'vet');
   const [animalId, setAnimalId] = useState<string | null>(params.animal ?? null);
   const [landId, setLandId] = useState<string | null>(params.land ?? null);
-  const [urgent, setUrgent] = useState(false);
-  const [text, setText] = useState('');
+  const [urgent, setUrgent] = useState(params.urgent === '1');
+  const [text, setText] = useState(typeof params.description === 'string' ? params.description.slice(0, 900) : '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { data } = useLoad(async () => ({
