@@ -20,7 +20,8 @@ export interface Backend {
   verifyResetCode(login: string, code: string): Promise<void>; // signs in temporarily
   setNewPassword(password: string): Promise<void>;
   changePassword(login: string, current: string, next: string): Promise<void>;
-  signOut(): Promise<void>;
+  /** `everywhere` also ends the sessions on the user's other phones and browsers. */
+  signOut(opts?: { everywhere?: boolean }): Promise<void>;
   deleteAccount(): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;

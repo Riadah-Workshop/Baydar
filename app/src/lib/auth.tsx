@@ -7,7 +7,7 @@ type AuthState = {
   userId: string | null;
   profile: Profile | null;
   refreshProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (opts?: { everywhere?: boolean }) => Promise<void>;
   /** True while the user is setting a new password after a reset code. */
   resetInProgress: boolean;
   setResetInProgress: (v: boolean) => void;
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     userId,
     profile,
     refreshProfile: () => loadProfile(userId),
-    signOut: async () => { await api.signOut(); },
+    signOut: async (opts) => { await api.signOut(opts); },
     resetInProgress,
     setResetInProgress,
   }), [ready, userId, profile, loadProfile, resetInProgress]);

@@ -99,7 +99,7 @@
 
 يسجّل المستخدم ببريده وكلمة سر، فيصله **رمز من 6 أرقام** على بريده، يكتبه في التطبيق. نسيان كلمة السر بالطريقة نفسها. يمكنه أيضاً إضافة رقم هاتف **للتواصل فقط** (يراه الطبيب أو المهندس بعد قبول الطلب)، ولا يُستخدم للدخول.
 
-1. **Authentication → Sign In / Providers → Email**: فعّله، وفعّل **Confirm email**، واجعل **Email OTP Length** = 6.
+1. **Authentication → Sign In / Providers → Email**: فعّله، وفعّل **Confirm email** و**Secure email change** و**Secure password change**، واجعل **Email OTP Length** = 6.
 2. **Authentication → Emails → Templates**:
    - **Confirm signup**: العنوان `رمز تأكيد حسابك في بيدر`، والمحتوى انسخه من `supabase/templates/confirmation.html`.
    - **Reset password**: العنوان `رمز استعادة كلمة السر في بيدر`، والمحتوى من `supabase/templates/recovery.html`.
@@ -110,6 +110,7 @@
    - في Supabase: **Authentication → Emails → SMTP Settings → Enable custom SMTP**، وضع المضيف والمنفذ واسم المستخدم وكلمة السر من Brevo أو Resend، واسم المرسل `بيدر`.
 4. **Authentication → Rate Limits**: ارفع «emails per hour» إلى 30 مثلاً بعد تفعيل SMTP.
 5. **URL Configuration**: ضع `https://baydar.tech` في Site URL، وأضف في Redirect URLs: `https://baydar.tech/**` و`baydar://` و`baydar://**` (رابط التطبيق). القيم نفسها في `supabase/config.toml`، لكن ذلك الملف لا يغيّر المشروع الحي.
+6. **Authentication → Emails → Security notifications → Password changed**: فعّله، والعنوان `تم تغيير كلمة السر في بيدر`، والمحتوى من `supabase/templates/password_changed_notification.html`. يصل المستخدمَ بريد كلما تغيّرت كلمة سره، فيعرف إن غيّرها غيره.
 
 **طرق الدخول قابلة للاختيار** بالمتغير `EXPO_PUBLIC_AUTH_METHODS`:
 

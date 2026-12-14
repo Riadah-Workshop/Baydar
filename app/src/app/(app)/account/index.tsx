@@ -51,6 +51,15 @@ export default function Account() {
     if (n && !(await confirmAsync('تغييرات لم تُرسل', `${n} تغيير لم يصل إلى الخادم بعد (لا يوجد اتصال). إذا خرجت الآن ستضيع.`, 'اخرج وامسحها'))) return;
     await signOut();
   };
+  // A lost or shared phone: end every session of the account, this one included.
+  const signOutEverywhere = async () => {
+    if (!(await confirmAsync('الخروج من كل الأجهزة', 'سيُطلب تسجيل الدخول من جديد على هذا الهاتف وعلى كل هاتف أو متصفح دخلت منه. استخدمه إن فقدت هاتفاً أو دخلت من جهاز غيرك.', 'اخرج من الكل'))) return;
+    await offline.sync();
+    const n = offline.status().pending;
+    if (n && !(await confirmAsync('تغييرات لم تُرسل', `${n} تغيير لم يصل إلى الخادم بعد (لا يوجد اتصال). إذا خرجت الآن ستضيع.`, 'اخرج وامسحها'))) return;
+    setBusy('all'); setMsg(null);
+    try { await signOut({ everywhere: true }); } catch (e) { setMsg({ t: errorText(e), ok: false }); setBusy(null); }
+  };
   return (
     <Screen size="form">
       <H1>حسابي</H1>
@@ -123,10 +132,10 @@ export default function Account() {
 
       <Card>
         <H2>تغيير كلمة السر</H2>
-        <Field label="كلمة السر الحالية" value={cur} onChangeText={setCur} secure textContentType="password" />
-        <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" />
+        <Field label="كلمة السر الحالية" value={cur} onChangeText={setCur} secure textContentType="password" autoComplete="current-password" />
+        <Field label="كلمة السر الجديدة" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="new-password" />
         <PasswordMeter password={pw} phone={profile.phone ?? profile.email} />
-        <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
+        <Field label="أعد كتابتها" value={pw2} onChangeText={setPw2} secure textContentType="newPassword" autoComplete="new-password" error={pw2 && pw !== pw2 ? 'غير متطابقة' : null} />
         <Button title="غيّر كلمة السر" variant="secondary" loading={busy === 'pw'} onPress={() => {
           const c = checkPassword(pw, profile.phone ?? profile.email);
           if (!c.ok) { setMsg({ t: 'كلمة السر: ' + c.problems.join('، '), ok: false }); return; }
@@ -144,6 +153,7 @@ export default function Account() {
       </Card>
 
       <Button title="تسجيل الخروج" variant="secondary" onPress={safeSignOut} />
+      <Button title="تسجيل الخروج من كل الأجهزة" variant="ghost" loading={busy === 'all'} onPress={signOutEverywhere} />
 
       <Card style={{ borderColor: colors.badBg }}>
         <H2>حذف الحساب</H2>

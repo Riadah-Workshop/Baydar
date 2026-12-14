@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
 import { config } from '../config';
 import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
@@ -88,6 +89,14 @@ export function createSupabaseBackend(): Backend {
       detectSessionInUrl: false,
     },
   });
+  // On phones, refresh the session only while the app is open (Supabase's advice for React Native):
+  // a refresh timer in the background is cut by the system and can fail at the next start.
+  if (Platform.OS !== 'web') {
+    AppState.addEventListener('change', (s) => {
+      if (s === 'active') void sb.auth.startAutoRefresh();
+      else void sb.auth.stopAutoRefresh();
+    });
+  }
 
   // With no signal an expired session cannot refresh, but the farmer has not signed out:
   // keep working with the stored session (reads come from the phone, writes wait in the outbox).
@@ -152,7 +161,13 @@ export function createSupabaseBackend(): Backend {
       else await run(sb.auth.signInWithPassword({ phone: plus(login), password: current }));
       await run(sb.auth.updateUser({ password: next }));
     },
-    async signOut() {
+    async signOut(opts) {
+      if (opts?.everywhere) {
+        // Revokes every refresh token of the account on the server; other phones are signed out within the hour
+        // (when their access token ends). Needs the connection, so failures are shown instead of signing out half-way.
+        await run(sb.auth.signOut({ scope: 'global' }));
+        return;
+      }
       await sb.auth.signOut({ scope: 'local' });
     },
     async deleteAccount() {
