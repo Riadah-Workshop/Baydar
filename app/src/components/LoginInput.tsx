@@ -6,11 +6,13 @@ import { loginMethods, normalizeEmail, type LoginMethod } from '../lib/login';
 import { COUNTRIES, normalizePhone } from '../lib/phone';
 import { Chip, Field, PhoneField } from './ui';
 
-export function useLoginInput() {
+/** `defaultCountry` follows the country the person picked (homepage or sign-up), until they change the phone country themselves. */
+export function useLoginInput(defaultCountry?: string) {
   const methods = loginMethods();
   const [method, setMethod] = useState<LoginMethod>(methods[0]);
   const [email, setEmail] = useState('');
-  const [country, setCountry] = useState(COUNTRIES[0]);
+  const [picked, setCountry] = useState<(typeof COUNTRIES)[number] | null>(null);
+  const country = picked ?? COUNTRIES.find((c) => c.code === defaultCountry) ?? COUNTRIES[0];
   const [phone, setPhone] = useState('');
   const login = method === 'email' ? normalizeEmail(email) : normalizePhone(phone, country);
   return {

@@ -1,7 +1,7 @@
 // Frost alerts: once each afternoon, warn farmers whose field (or governorate) may freeze tonight.
 // Pure logic with an injected fetch, so it can be tested without the network.
 
-export type Target = { user_id: string; token: string; place: string | null; latitude: number | null; longitude: number | null; governorate: string | null };
+export type Target = { user_id: string; token: string; place: string | null; latitude: number | null; longitude: number | null; governorate: string | null; country?: string | null };
 export type FrostEnv = {
   supabaseUrl: string;
   serviceKey: string;
@@ -13,12 +13,15 @@ export type FrostEnv = {
 };
 type Fetch = typeof fetch;
 
-// Governorate centres (same as the app), for users without a field location.
-export const CENTRES: Record<string, [number, number]> = {
-  'دمشق': [33.513, 36.292], 'ريف دمشق': [33.57, 36.4], 'حلب': [36.202, 37.134], 'إدلب': [35.931, 36.634], 'حماة': [35.132, 36.757],
-  'حمص': [34.733, 36.723], 'اللاذقية': [35.523, 35.792], 'طرطوس': [34.889, 35.887], 'الحسكة': [36.507, 40.747], 'الرقة': [35.952, 39.009],
-  'دير الزور': [35.336, 40.141], 'درعا': [32.626, 36.106], 'السويداء': [32.709, 36.566], 'القنيطرة': [33.126, 35.824],
-};
+import places from '../_shared/places.json' with { type: 'json' };
+
+// Main city of each governorate, per country (the same list as the app), for users without a field location.
+const CENTRES = new Map<string, [number, number]>();
+for (const c of places as { code: string; regions: { name: string; lat: number; lon: number }[] }[]) {
+  for (const r of c.regions) CENTRES.set(`${c.code}|${r.name}`, [r.lat, r.lon]);
+}
+export const centreOf = (country: string | null | undefined, governorate: string | null | undefined) =>
+  governorate ? CENTRES.get(`${country ?? 'SY'}|${governorate}`) : undefined;
 
 export type Point = { key: string; lat: number; lon: number; recipients: { token: string; place: string }[] };
 
@@ -26,7 +29,7 @@ export type Point = { key: string; lat: number; lon: number; recipients: { token
 export function groupPoints(targets: Target[]): Point[] {
   const map = new Map<string, Point>();
   for (const t of targets) {
-    const c = t.latitude != null && t.longitude != null ? [t.latitude, t.longitude] : t.governorate ? CENTRES[t.governorate] : undefined;
+    const c = t.latitude != null && t.longitude != null ? [t.latitude, t.longitude] : centreOf(t.country, t.governorate);
     if (!c) continue;
     const lat = Math.round(c[0] * 10) / 10, lon = Math.round(c[1] * 10) / 10;
     const key = `${lat},${lon}`;

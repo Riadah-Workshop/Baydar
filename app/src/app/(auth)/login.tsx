@@ -1,4 +1,5 @@
 import { Link, router } from 'expo-router';
+import { useSiteCountry } from '../../lib/siteCountry';
 import React, { useState } from 'react';
 import { LoginInput, useLoginInput } from '../../components/LoginInput';
 import { Banner, Button, Field, H1, P, Screen } from '../../components/ui';
@@ -6,7 +7,8 @@ import { api } from '../../lib/api';
 import { errorText } from '../../lib/useLoad';
 
 export default function Login() {
-  const id = useLoginInput();
+  const [siteCountry] = useSiteCountry();
+  const id = useLoginInput(siteCountry);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

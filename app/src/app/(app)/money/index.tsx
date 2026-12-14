@@ -5,8 +5,9 @@ import { Banner, Button, Card, Chip, Columns, Empty, H1, H2, Loading, P, Row, Sc
 import { api, type Currency, type MoneyEntry, type MoneyScope } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
-import { CATEGORY_LABEL, PERIOD_LABEL, SCOPE_LABEL, fmtMoney, periodRange, placeKey, summarize, unitPrice, type Period } from '../../../lib/money';
+import { CATEGORY_LABEL, CURRENCIES, PERIOD_LABEL, SCOPE_LABEL, fmtMoney, periodRange, placeKey, summarize, unitPrice, type Period } from '../../../lib/money';
 import { colors } from '../../../lib/theme';
+import { Amount } from '../../../components/CurrencySign';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
@@ -69,13 +70,13 @@ export default function Money() {
                   {[{ v: t.income, l: 'المبيعات', col: colors.goodInk }, { v: t.cost, l: 'المصاريف', col: colors.badInk }].map((x) => (
                     <View key={x.l} style={{ flex: 1, alignItems: 'center' }}>
                       <Text style={{ fontSize: 13, color: colors.inkSoft }}>{x.l}</Text>
-                      <Text style={{ fontSize: 17, fontWeight: '700', color: x.col }}>{fmtMoney(x.v, c)}</Text>
+                      <Amount value={x.v} currency={c} size={17} color={x.col} />
                     </View>
                   ))}
                 </View>
-                <View style={{ alignItems: 'center', paddingTop: 6 }}>
+                <View style={{ alignItems: 'center', paddingTop: 6, gap: 2 }}>
                   <Text style={{ fontSize: 13, color: colors.inkSoft }}>{t.profit >= 0 ? 'الربح' : 'الخسارة'}</Text>
-                  <Text style={{ fontSize: 26, fontWeight: '800', color: t.profit >= 0 ? colors.goodInk : colors.badInk }}>{fmtMoney(Math.abs(t.profit), c)}</Text>
+                  <Amount value={Math.abs(t.profit)} currency={c} size={26} weight="800" color={t.profit >= 0 ? colors.goodInk : colors.badInk} />
                 </View>
               </Card>
             );
@@ -88,9 +89,7 @@ export default function Money() {
                   <P>{placeName(key)}</P>
                   <View style={{ alignItems: 'flex-end' }}>
                     {(Object.keys(byCur) as Currency[]).map((c) => (
-                      <Text key={c} style={{ fontWeight: '700', color: byCur[c]!.profit >= 0 ? colors.goodInk : colors.badInk }}>
-                        {byCur[c]!.profit < 0 ? '−' : ''}{fmtMoney(Math.abs(byCur[c]!.profit), c)}
-                      </Text>
+                      <Amount key={c} value={Math.abs(byCur[c]!.profit)} currency={c} sign={byCur[c]!.profit < 0 ? '−' : undefined} color={byCur[c]!.profit >= 0 ? colors.goodInk : colors.badInk} />
                     ))}
                   </View>
                 </Row>
@@ -102,7 +101,7 @@ export default function Money() {
             const total = cats.reduce((s, [, v]) => s - v, 0);
             return cats.length > 1 ? (
               <Card key={`cats-${c}`}>
-                <H2>أين ذهبت المصاريف ({c === 'SYP' ? 'ليرة' : c})</H2>
+                <H2>أين ذهبت المصاريف ({CURRENCIES.find((x) => x.code === c)?.label ?? c})</H2>
                 {cats.map(([cat, v]) => (
                   <View key={cat} style={{ gap: 3 }}>
                     <Row style={{ justifyContent: 'space-between' }}><P small>{CATEGORY_LABEL[cat]}</P><P small>{Math.round((-v / total) * 100)}٪</P></Row>
@@ -125,9 +124,7 @@ export default function Money() {
                   <Text style={{ fontWeight: '700', color: colors.ink }}>{CATEGORY_LABEL[e.category]}{e.note ? ` · ${e.note}` : ''}</Text>
                   <P small muted>{e.occurred_on} · {placeName(placeKey(e))}{unitPrice(e) ? ` · ${unitPrice(e)}` : ''}</P>
                 </View>
-                <Text style={{ fontWeight: '800', color: e.kind === 'cost' ? colors.badInk : colors.goodInk }}>
-                  {e.kind === 'cost' ? '−' : '+'}{fmtMoney(e.amount, e.currency)}
-                </Text>
+                <Amount value={e.amount} currency={e.currency} weight="800" sign={e.kind === 'cost' ? '−' : '+'} color={e.kind === 'cost' ? colors.badInk : colors.goodInk} />
               </Row>
               <Button title="حذف" variant="ghost" onPress={() => remove(e)} />
             </Card>

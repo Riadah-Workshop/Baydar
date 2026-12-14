@@ -6,6 +6,7 @@ import { fmtMoney, periodRange, summarize } from '../lib/money';
 import { colors } from '../lib/theme';
 import { useLoad } from '../lib/useLoad';
 import { Button, Card, H2, P } from './ui';
+import { Amount } from './CurrencySign';
 
 /** Small profit card for one field, the herd or one poultry house (this season). */
 export function MoneyCard({ scope, targetId, title = 'الحسابات هذا الموسم', all }: { scope: MoneyScope; targetId?: string; title?: string; all?: boolean }) {
@@ -22,9 +23,10 @@ export function MoneyCard({ scope, targetId, title = 'الحسابات هذا ا
         return (
           <View key={c} style={{ gap: 2 }}>
             <P small>مصاريف {fmtMoney(t.cost, c)} · مبيعات {fmtMoney(t.income, c)}</P>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: t.profit >= 0 ? colors.goodInk : colors.badInk }}>
-              {t.profit >= 0 ? 'ربح' : 'خسارة'} {fmtMoney(Math.abs(t.profit), c)}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: t.profit >= 0 ? colors.goodInk : colors.badInk }}>{t.profit >= 0 ? 'ربح' : 'خسارة'}</Text>
+              <Amount value={Math.abs(t.profit)} currency={c} size={18} weight="800" color={t.profit >= 0 ? colors.goodInk : colors.badInk} />
+            </View>
           </View>
         );
       })}

@@ -14,7 +14,7 @@ import { isEmail } from '../login';
  */
 export const DEMO_CODE = '123456';
 export const DEMO_PASSWORD = 'Baydar#2026';
-const KEY = 'baydar-demo-v5';
+const KEY = 'baydar-demo-v6';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -58,7 +58,7 @@ const matches = (u: { phone: string; profile: Profile }, login: string) => u.pho
 
 function profile(id: string, phone: string | null, p: Partial<Profile>): Profile {
   return {
-    id, phone, email: null, contact_phone: null, full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
+    id, phone, email: null, contact_phone: null, country: 'SY', full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
     verification_status: 'none', farms: false, raises_livestock: false, keeps_poultry: false, available: true, suspended: false,
     created_at: daysAgo(30), ...p,
   };
@@ -73,6 +73,7 @@ function seed(): DB {
     { id: agro, phone: '963944444444', pw, profile: profile(agro, '963944444444', { full_name: 'م. ليلى', village: 'القامشلي', role: 'agronomist', verification_status: 'verified' }) },
     { id: vet2, phone: '963955555555', pw, profile: profile(vet2, '963955555555', { full_name: 'د. نزار', role: 'vet', verification_status: 'pending', governorate: 'حلب' }) },
     { id: 'demo-email', phone: 'sami@baydar.tech', pw, profile: profile('demo-email', null, { full_name: 'سامي', email: 'sami@baydar.tech', contact_phone: '963966000111', governorate: 'حمص', village: 'تلكلخ', farms: true }) },
+    { id: 'demo-saudi', phone: '966500000001', pw, profile: profile('demo-saudi', '966500000001', { full_name: 'أبو فهد', country: 'SA', governorate: 'القصيم', village: 'عنيزة', farms: true, raises_livestock: true }) },
     { id: poul, phone: '963922222222', pw, profile: profile(poul, '963922222222', { full_name: 'أبو خالد', governorate: 'حماة', village: 'السلمية', keeps_poultry: true }) },
     { id: admin, phone: '963900000000', pw, profile: profile(admin, '963900000000', { full_name: 'مدير بيدر', role: 'admin', governorate: null }) },
   ];
@@ -204,6 +205,10 @@ function seedMoney(farmer: string, poul: string): MoneyEntry[] {
     m(poul, 'cost', 3_000_000, 'labour', 'farm', null, 5, 2, 'head', 'عاملان لشهر'),
     m(poul, 'income', 31_000_000, 'eggs', 'poultry', 'ph-1', 4, 9300, 'tray', 'بيض مائدة'),
     m(poul, 'income', 1_150, 'chicks', 'poultry', 'ph-2', 33, 3700, 'head', 'دفعة 13', 'USD'),
+    m('demo-saudi', 'cost', 4_800, 'feed', 'herd', null, 14, 2, 'ton', 'شعير', 'SAR'),
+    m('demo-saudi', 'cost', 1_200, 'irrigation', 'farm', null, 10, null, null, 'ديزل المضخة', 'SAR'),
+    m('demo-saudi', 'income', 9_500, 'animal_sale', 'herd', null, 6, 5, 'head', 'خراف نعيمي', 'SAR'),
+    m('demo-saudi', 'income', 2_300, 'milk', 'herd', null, 2, 400, 'litre', null, 'SAR'),
   ];
 }
 
@@ -288,7 +293,7 @@ export function createDemoBackend(): Backend {
         id, phone, pw: pending.pw,
         profile: profile(id, byEmail ? null : phone, {
           email: byEmail ? phone : null, contact_phone: m.contact_phone ?? null,
-          full_name: m.full_name, governorate: m.governorate, village: m.village ?? null, role,
+          country: m.country ?? 'SY', full_name: m.full_name, governorate: m.governorate, village: m.village ?? null, role,
           verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
           created_at: now(),
         }),
@@ -621,7 +626,8 @@ export function createDemoBackend(): Backend {
 
     async listBroadcasts() {
       const { d, p } = await me();
-      return d.broadcasts.filter((b) => !b.governorate || b.governorate === p.governorate || isAdmin(p));
+      const c = p.country ?? 'SY';
+      return d.broadcasts.filter((b) => isAdmin(p) || ((!b.country || b.country === c) && (!b.governorate || b.governorate === p.governorate)));
     },
 
     async adminStats(): Promise<AdminStats> {

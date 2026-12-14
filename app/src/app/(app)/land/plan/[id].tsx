@@ -6,7 +6,6 @@ import { Banner, Button, Card, Chip, Columns, Confidence, H1, H2, Loading, P, Sc
 import { useContentWidth } from '../../../../lib/layout';
 import { recommend } from '../../../../content/crops';
 import { AGRO, dateWords, makePlan } from '../../../../content/planting';
-import { govPoint } from '../../../../content/governorates';
 import { KIND_LABEL, SPOT_LABELS, loadLandModel } from '../../../../lib/landModel';
 import { colors } from '../../../../lib/theme';
 import { useLoad } from '../../../../lib/useLoad';
@@ -27,8 +26,7 @@ export default function LandPlan() {
 
   useEffect(() => {
     if (!m) return;
-    const p = m.corners.length ? m.origin : govPoint(m.land.governorate);
-    if (p) getWeather(p.lat, p.lon).then((r) => setWeather(r.weather)).catch(() => setWeather(null));
+    getWeather(m.origin.lat, m.origin.lon).then((r) => setWeather(r.weather)).catch(() => setWeather(null));
   }, [m]);
 
   if (loading && !m) return <Screen><Loading /></Screen>;

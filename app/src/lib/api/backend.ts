@@ -24,7 +24,7 @@ export interface Backend {
   deleteAccount(): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
-  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost'>>): Promise<Profile>;
+  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost' | 'country'>>): Promise<Profile>;
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>; // for server alerts such as frost
   requestVerification(licenceNumber: string): Promise<void>;
   // --- land
@@ -84,6 +84,6 @@ export interface Backend {
   adminListUsers(filter: { pendingOnly?: boolean; search?: string }): Promise<Profile[]>;
   adminSetVerification(userId: string, status: VerificationStatus, note?: string): Promise<void>;
   adminSetSuspended(userId: string, suspended: boolean): Promise<void>;
-  adminCreateBroadcast(input: Pick<Broadcast, 'title' | 'body' | 'governorate' | 'audience'>): Promise<void>;
+  adminCreateBroadcast(input: Pick<Broadcast, 'title' | 'body' | 'governorate' | 'audience' | 'country'>): Promise<void>;
   adminAudit(): Promise<AuditEntry[]>;
 }

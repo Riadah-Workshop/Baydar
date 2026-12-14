@@ -39,7 +39,7 @@ export default function Home() {
   const dueVaccines = (data?.animals ?? []).flatMap((a) => (VACCINES[a.species] ?? []).filter((v) => v.months.includes(month)).map((v) => ({ a, v })));
   const openForMe = isPro ? (data?.requests ?? []).filter((r) => r.status === 'open').length : 0;
   const land0 = profile.farms ? data?.lands[0] : undefined;
-  const point = land0?.latitude != null && land0.longitude != null ? { lat: land0.latitude, lon: land0.longitude! } : govPoint(land0?.governorate ?? profile.governorate);
+  const point = land0?.latitude != null && land0.longitude != null ? { lat: land0.latitude, lon: land0.longitude! } : govPoint(land0?.governorate ?? profile.governorate, profile.country);
   const kinds = [...new Set((data?.animals ?? []).map((a) => a.species))];
   const holstein = (data?.animals ?? []).some((a) => a.species === 'cattle' && isHolstein(a.breed));
   const advise = (w: Weather): Advice[] => {

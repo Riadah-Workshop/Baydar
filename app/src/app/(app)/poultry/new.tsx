@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
-import { GOVERNORATES } from '../../../content/governorates';
+import { PlacePicker } from '../../../components/PlacePicker';
 import { LAYER_BREEDS, SYSTEM_LABEL, VENT_LABEL } from '../../../content/poultry';
 import { api, type PoultryPurpose, type PoultrySystem, type Ventilation } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -75,8 +75,7 @@ export default function NewHouse() {
         <View style={{ flex: 1 }}><Field label="الطول (م)" value={len} onChangeText={setLen} keyboardType="decimal-pad" /></View>
         <View style={{ flex: 1 }}><Field label="العرض (م)" value={wid} onChangeText={setWid} keyboardType="decimal-pad" /></View>
       </View>
-      <H2>المحافظة (للطقس)</H2>
-      <View style={wrap}>{GOVERNORATES.map((g) => <Chip key={g.name} label={g.name} selected={gov === g.name} onPress={() => setGov(g.name)} />)}</View>
+      <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null} regionTitle="المكان (للطقس)" onRegion={setGov} />
       <P small muted>بيانات عنبرك لا يراها إلا أنت (والإدارة عند الدعم الفني).</P>
       <Button title="احفظ العنبر" onPress={save} loading={busy} />
     </Screen>
