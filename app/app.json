@@ -78,6 +78,16 @@
           "color": "#1F4D3A",
           "defaultChannel": "reminders"
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "يستخدم بيدر الميكروفون لتسأل بصوتك.",
+          "speechRecognitionPermission": "يحوّل بيدر سؤالك المسموع إلى نص.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
       ]
     ],
     "scheme": "baydar",

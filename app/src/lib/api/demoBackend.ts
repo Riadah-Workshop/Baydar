@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
+  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Question, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
 } from './types';
 import { isEmail } from '../login';
 
@@ -33,6 +33,7 @@ type DB = {
   points: LandPoint[];
   money: MoneyEntry[];
   diagnoses?: Diagnosis[];
+  questions?: Question[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
   failed: Record<string, { count: number; until: number }>;
@@ -155,6 +156,14 @@ function seed(): DB {
     users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points, money: seedMoney(farmer, poul),
     session: null, pendingSignups: {}, failed: {},
   };
+}
+
+/** The trial has no AI: a few fixed answers so the screen can be tried. */
+function sampleAnswer(q: string) {
+  if (/قمح|شعير|زرع/.test(q)) return 'مثال تجريبي: ازرع القمح البعل بعد أول مطرة جيدة، عادة من منتصف تشرين الثاني إلى منتصف كانون الأول. حضّر الأرض بحراثة سطحية، واستخدم بذاراً محسّناً معقماً. اسأل مهندساً زراعياً في منطقتك عن الصنف الأنسب.';
+  if (/لقاح|غنم|أغنام|ماعز|بقر/.test(q)) return 'مثال تجريبي: التزم بجدول اللقاحات في صفحة القطيع، وأهمها الحمى القلاعية وطاعون المجترات الصغيرة والتسمم المعوي. اسأل الطبيب البيطري عن المواعيد في منطقتك، ولا تعطِ دواءً دون استشارته.';
+  if (/دجاج|بيض|مدجنة|صوص|صيصان/.test(q)) return 'مثال تجريبي: إذا قلّ البيض فجأة فراجع الماء أولاً، ثم العلف والإضاءة والحرارة. إذا رافق ذلك نفوق أو أعراض تنفسية فاعزل الطيور المريضة واتصل بالطبيب البيطري اليوم.';
+  return 'مثال تجريبي: في النسخة الحقيقية يجيب بيدر عن أسئلة الزراعة والمواشي والدواجن بجواب قصير يناسب بلدك وموسمك، ويمكنك سماعه بصوت عالٍ.';
 }
 
 /** The trial has no AI: it shows a fixed example so the screens can be tried. */
@@ -521,6 +530,14 @@ export function createDemoBackend(): Backend {
     },
 
     // ---- poultry: owner only (admins read), same as the database rules
+    async ask(question, spoken) {
+      const { d, p } = await me();
+      await new Promise((r) => setTimeout(r, 700));
+      const q: Question = { id: uuid(), owner_id: p.id, question: question.trim(), answer: sampleAnswer(question), spoken, created_at: now() };
+      d.questions = [q, ...(d.questions ?? [])].slice(0, 30); await save();
+      return q;
+    },
+    async listQuestions() { const { d, p } = await me(); return (d.questions ?? []).filter((x) => x.owner_id === p.id); },
     async diagnose(input) {
       const { d, p } = await me();
       await new Promise((r) => setTimeout(r, 900));

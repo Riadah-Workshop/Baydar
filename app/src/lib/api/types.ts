@@ -256,3 +256,6 @@ export type DiagnoseInput = Pick<Diagnosis, 'subject' | 'label' | 'note'> & Part
   image: string; // JPEG base64 (no data: prefix), at most about 1600 px
   uri?: string; // local copy, for showing the photo right away
 };
+
+// --- Ask Baydar
+export type Question = { id: string; owner_id: string; question: string; answer: string; spoken: boolean; created_at: string };

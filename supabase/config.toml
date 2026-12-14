@@ -87,3 +87,6 @@ verify_jwt = false
 [functions.diagnose]
 # Signed-in users only; the function also checks the daily limit.
 verify_jwt = true
+
+[functions.ask]
+verify_jwt = true
