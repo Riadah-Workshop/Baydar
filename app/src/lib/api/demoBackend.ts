@@ -491,6 +491,7 @@ export function createDemoBackend(): Backend {
     },
 
     // ---- poultry: owner only (admins read), same as the database rules
+    async registerPushToken() { /* the trial has no server alerts */ },
     async listMoney(filter = {}) {
       const { d, p } = await me(); // owner only: admins do not see anyone's money
       return d.money

@@ -9,6 +9,7 @@ import { govPoint } from '../../content/governorates';
 import { farmAdvice, livestockAdvice, poultryHouseAdvice, type Advice } from '../../content/agroWeather';
 import { WeatherCard } from '../../components/WeatherCard';
 import { MoneyCard } from '../../components/MoneyCard';
+import { RemindersCard } from '../../components/RemindersCard';
 import type { Weather } from '../../lib/weather';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -122,6 +123,8 @@ export default function Home() {
           </Row>
         </Card>
       ) : null}
+
+      {profile.role === 'member' ? <RemindersCard profile={profile} /> : null}
 
       {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? <MoneyCard scope="farm" title="حساباتي هذا الموسم" all /> : null}
 

@@ -23,6 +23,8 @@ export default function AnimalDetail() {
   }, [id]);
   const [kind, setKind] = useState<AnimalEventKind>('vaccination');
   const [title, setTitle] = useState('');
+  const [nextIn, setNextIn] = useState<number | null>(null); // days until the next dose or check
+  const [wd, setWd] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [milk, setMilk] = useState('');
@@ -56,8 +58,11 @@ export default function AnimalDetail() {
     if (!title.trim()) { setErr('اكتب ما حدث، مثل اسم اللقاح.'); return; }
     setBusy(true); setErr(null);
     try {
-      await api.addAnimalEvent({ animal_id: a.id, kind, title: title.trim(), details: null, withdrawal_days: null, occurred_on: new Date().toISOString().slice(0, 10), due_on: null });
-      setTitle(''); await reload();
+      const today = new Date().toISOString().slice(0, 10);
+      const due = nextIn ? new Date(Date.now() + nextIn * 864e5).toISOString().slice(0, 10) : null;
+      const w = kind === 'treatment' && wd ? parseInt(toLatinDigits(wd), 10) : NaN;
+      await api.addAnimalEvent({ animal_id: a.id, kind, title: title.trim(), details: null, withdrawal_days: Number.isFinite(w) && w > 0 && w <= 365 ? w : null, occurred_on: today, due_on: due });
+      setTitle(''); setNextIn(null); setWd(''); await reload();
     } catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   };
@@ -147,6 +152,17 @@ export default function AnimalDetail() {
               {(Object.keys(KIND) as AnimalEventKind[]).filter((k) => k !== 'milk').map((k) => <Chip key={k} label={KIND[k]} selected={kind === k} onPress={() => setKind(k)} />)}
             </View>
             <Field label="ماذا حدث؟" value={title} onChangeText={setTitle} maxLength={120} placeholder="مثال: لقاح الحمى القلاعية" />
+            {kind === 'vaccination' || kind === 'treatment' ? (
+              <>
+                <P small muted>ذكّرني بالجرعة التالية:</P>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {[{ d: null, l: 'لا' }, { d: 7, l: 'بعد أسبوع' }, { d: 21, l: 'بعد 3 أسابيع' }, { d: 30, l: 'بعد شهر' }, { d: 182, l: 'بعد 6 أشهر' }, { d: 365, l: 'بعد سنة' }].map((x) => (
+                    <Chip key={x.l} label={x.l} selected={nextIn === x.d} onPress={() => setNextIn(x.d)} />
+                  ))}
+                </View>
+              </>
+            ) : null}
+            {kind === 'treatment' ? <Field label="فترة السحب بالأيام (من نشرة الدواء)" value={wd} onChangeText={setWd} keyboardType="number-pad" hint="لا تبع الحليب أو اللحم قبل انتهائها. سنذكّرك يوم انتهائها." /> : null}
             <Button title="أضف إلى السجل" variant="secondary" onPress={addEvent} loading={busy} />
           </View>
         ) : null}
