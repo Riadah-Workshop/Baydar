@@ -141,6 +141,10 @@ export default function Account() {
         <P small>• موقعك يظهر على مستوى القرية فقط.</P>
         <P small>• جلستك محفوظة بشكل مشفّر على هاتفك.</P>
         <P small>• تستطيع حذف حسابك وكل بياناتك في أي وقت.</P>
+        <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+          <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>سياسة الخصوصية</Text>
+          <Text accessibilityRole="link" onPress={() => router.push('/terms')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>شروط الاستخدام</Text>
+        </View>
       </Card>
 
       <Button title="تسجيل الخروج" variant="secondary" onPress={safeSignOut} />
