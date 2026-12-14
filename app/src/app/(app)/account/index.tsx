@@ -4,6 +4,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Badge, Banner, Button, Card, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
 import { PlacePicker } from '../../../components/PlacePicker';
+import { ChangeEmailCard } from '../../../components/ChangeEmailCard';
 import { api, offline } from '../../../lib/api';
 import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
@@ -120,6 +121,13 @@ export default function Account() {
             }, 'حُفظت معلوماتك.');
           }} />
       </Card>
+
+      {profile.email && !profile.phone ? (
+        <ChangeEmailCard currentEmail={profile.email} onChanged={async (e) => {
+          await refreshProfile();
+          setMsg({ t: `تغيّر بريدك إلى ${e}. استخدمه للدخول من الآن.`, ok: true });
+        }} />
+      ) : null}
 
       <Card>
         <H2>تغيير كلمة السر</H2>

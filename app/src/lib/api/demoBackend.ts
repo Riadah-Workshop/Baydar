@@ -36,6 +36,7 @@ type DB = {
   questions?: Question[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
+  emailChanges?: Record<string, string>; // user id → new address waiting for its codes
   failed: Record<string, { count: number; until: number }>;
 };
 
@@ -341,6 +342,27 @@ export function createDemoBackend(): Backend {
       u.pw = weakHash(password);
       audit(d, 'password_changed', 'profile', u.id);
       await save();
+    },
+    async requestEmailChange(currentEmail, password, newEmail) {
+      await delay();
+      const { d, u } = await me();
+      if (u.profile.email !== currentEmail || u.pw !== weakHash(password)) throw new AppError('كلمة السر الحالية غير صحيحة.', 'invalid_credentials');
+      if (d.users.some((x) => x.id !== u.id && matches(x, newEmail))) throw new AppError('هذا البريد مستخدم في حساب آخر.', 'exists');
+      d.emailChanges = { ...d.emailChanges, [u.id]: newEmail };
+      await save();
+    },
+    async resendEmailChange() { await delay(); },
+    async confirmEmailChange(currentEmail, currentCode, newEmail, newCode) {
+      await delay();
+      const { d, u } = await me();
+      if (d.emailChanges?.[u.id] !== newEmail || u.profile.email !== currentEmail || currentCode !== DEMO_CODE || newCode !== DEMO_CODE) {
+        throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+      }
+      if (u.phone === currentEmail) u.phone = newEmail; // the demo keeps the login in `phone`
+      u.profile = { ...u.profile, email: newEmail };
+      delete d.emailChanges[u.id];
+      audit(d, 'login_changed', 'profile', u.id);
+      await save(); emit();
     },
     async changePassword(phone, current, next) {
       const { d, u } = await me();

@@ -79,6 +79,18 @@ max_frequency = "60s"
 subject = "رمز تأكيد حسابك في بيدر"
 content_path = "./supabase/templates/confirmation.html"
 
+# Changing the sign-in email (account screen): a code to the old address and one to the new address.
+[auth.email.template.email_change]
+subject = "رمز تغيير بريدك في بيدر"
+content_path = "./supabase/templates/email_change.html"
+
+# Sent to the old address once the change is done. Needs a Supabase CLI / Auth version with security
+# notification emails; hosted: Authentication → Emails → Security notifications → Email address changed.
+[auth.email.notification.email_changed]
+enabled = true
+subject = "تغيّر بريد حسابك في بيدر"
+content_path = "./supabase/templates/email_changed_notification.html"
+
 [auth.email.template.recovery]
 subject = "رمز استعادة كلمة السر في بيدر"
 content_path = "./supabase/templates/recovery.html"

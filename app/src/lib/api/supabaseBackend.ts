@@ -146,6 +146,30 @@ export function createSupabaseBackend(): Backend {
     async setNewPassword(password) {
       await run(sb.auth.updateUser({ password }));
     },
+    async requestEmailChange(currentEmail, password, newEmail) {
+      // Re-authenticate first, as for a password change (OWASP ASVS 2.1.5 / 3.7.1).
+      await run(sb.auth.signInWithPassword({ email: currentEmail, password }));
+      const { error } = await sb.auth.updateUser({ email: newEmail });
+      if (error) {
+        const e = error as { message?: string; code?: string };
+        if (e.code === 'email_exists' || /already (been )?registered|already exists/i.test(e.message ?? '')) {
+          throw new AppError('هذا البريد مستخدم في حساب آخر.', 'exists');
+        }
+        throw toAppError(error);
+      }
+    },
+    async resendEmailChange(newEmail) {
+      await run(sb.auth.resend({ type: 'email_change', email: newEmail }));
+    },
+    async confirmEmailChange(currentEmail, currentCode, newEmail, newCode) {
+      const changed = async () => (await sb.auth.getUser()).data.user?.email?.toLowerCase() === newEmail;
+      // The new address's code first: when "secure email change" is off in the dashboard it is the only code.
+      await run(sb.auth.verifyOtp({ email: newEmail, token: newCode, type: 'email_change' }));
+      if (await changed()) return;
+      if (!currentCode) throw new AppError('أدخل أيضاً الرمز الذي وصل إلى بريدك الحالي.', 'bad_otp');
+      await run(sb.auth.verifyOtp({ email: currentEmail, token: currentCode, type: 'email_change' }));
+      if (!(await changed())) throw new AppError('لم يكتمل تغيير البريد. اطلب رمزين جديدين وحاول مرة أخرى.', 'bad_otp');
+    },
     async changePassword(login, current, next) {
       // Re-authenticate before changing the password (OWASP ASVS 2.1.5).
       if (isEmail(login)) await run(sb.auth.signInWithPassword({ email: login, password: current }));
