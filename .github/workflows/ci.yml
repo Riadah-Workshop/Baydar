@@ -55,8 +55,12 @@ jobs:
       - name: Migrations and permission tests
         run: |
           set -e
-          # stub first, then every migration in order, then every test file in order
-          for f in supabase/tests/00_supabase_stub.sql supabase/migrations/*.sql supabase/tests/[1-9]*.sql; do
+          psql -q -v ON_ERROR_STOP=1 -f supabase/tests/00_supabase_stub.sql
+          # the same script that updates the live database, then a second run that must change nothing
+          DATABASE_URL="postgresql://$PGUSER:$PGPASSWORD@$PGHOST/$PGDATABASE" supabase/scripts/migrate.sh
+          DATABASE_URL="postgresql://$PGUSER:$PGPASSWORD@$PGHOST/$PGDATABASE" supabase/scripts/migrate.sh | tee /tmp/second.txt
+          grep -q "0 applied, 0 recorded" /tmp/second.txt
+          for f in supabase/tests/[1-9]*.sql; do
             echo "::group::$f"
             psql -q -v ON_ERROR_STOP=1 -f "$f"
             echo "::endgroup::"
