@@ -195,3 +195,28 @@ export class AppError extends Error {
     super(userMessage);
   }
 }
+
+// --- farm money (private to the owner)
+export type MoneyKind = 'cost' | 'income';
+export type MoneyScope = 'farm' | 'land' | 'herd' | 'poultry';
+export type Currency = 'SYP' | 'USD' | 'TRY' | 'IQD' | 'JOD' | 'LBP' | 'SAR' | 'EGP';
+export type MoneyUnit = 'kg' | 'ton' | 'litre' | 'egg' | 'tray' | 'head' | 'bag' | 'hour' | 'day' | 'dunam';
+export type MoneyEntry = {
+  id: string;
+  owner_id: string;
+  kind: MoneyKind;
+  amount: number;
+  currency: Currency;
+  category: string;
+  scope: MoneyScope;
+  land_id: string | null;
+  animal_id: string | null;
+  house_id: string | null;
+  quantity: number | null;
+  unit: MoneyUnit | null;
+  occurred_on: string; // YYYY-MM-DD
+  note: string | null;
+  created_at: string;
+};
+export type MoneyInput = Omit<MoneyEntry, 'id' | 'owner_id' | 'created_at'>;
+export type MoneyFilter = { from?: string; to?: string; scope?: MoneyScope; targetId?: string };

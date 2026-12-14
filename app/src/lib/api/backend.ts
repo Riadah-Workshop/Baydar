@@ -1,6 +1,6 @@
 import type {
   AdminStats, Animal, AnimalEvent, AnimalEventInput, AnimalInput, AuditEntry, Broadcast, Contact,
-  Land, LandInput, Message, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
+  Land, LandInput, Message, MoneyEntry, MoneyFilter, MoneyInput, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
 } from './types';
 
 export type AuthListener = (userId: string | null) => void;
@@ -56,6 +56,10 @@ export interface Backend {
   createHatchBatch(input: HatchBatchInput): Promise<HatchBatch>;
   updateHatchBatch(id: string, patch: HatchBatchPatch): Promise<void>;
   deleteHatchBatch(id: string): Promise<void>;
+  // --- farm money (owner only, not even admins)
+  listMoney(filter?: MoneyFilter): Promise<MoneyEntry[]>; // newest first
+  addMoney(input: MoneyInput): Promise<MoneyEntry>;
+  deleteMoney(id: string): Promise<void>;
   // --- requests
   listRequests(): Promise<ServiceRequest[]>;
   getRequest(id: string): Promise<ServiceRequest | null>;

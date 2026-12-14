@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
+  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
 } from './types';
 import { isEmail } from '../login';
 
@@ -14,7 +14,7 @@ import { isEmail } from '../login';
  */
 export const DEMO_CODE = '123456';
 export const DEMO_PASSWORD = 'Baydar#2026';
-const KEY = 'baydar-demo-v4';
+const KEY = 'baydar-demo-v5';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -31,6 +31,7 @@ type DB = {
   plogs: PoultryLog[];
   batches: HatchBatch[];
   points: LandPoint[];
+  money: MoneyEntry[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
   failed: Record<string, { count: number; until: number }>;
@@ -149,9 +150,37 @@ function seed(): DB {
     { id: 'bc-2', governorate: null, title: 'تذكير: الجرعة المعززة للحمى القلاعية', body: 'موعدها تشرين الأول – تشرين الثاني. راجع طبيبك البيطري.', audience: 'livestock', created_at: daysAgo(3) },
   ];
   return {
-    users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points,
+    users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points, money: seedMoney(farmer, poul),
     session: null, pendingSignups: {}, failed: {},
   };
+}
+
+/** A season of sample money lines so the trial shows real-looking profit. */
+function seedMoney(farmer: string, poul: string): MoneyEntry[] {
+  const day = (n: number) => daysAgo(n).slice(0, 10);
+  let i = 0;
+  const m = (owner: string, kind: MoneyEntry['kind'], amount: number, category: string, scope: MoneyEntry['scope'], target: string | null, ago: number,
+    quantity: number | null = null, unit: MoneyEntry['unit'] = null, note: string | null = null, currency: MoneyEntry['currency'] = 'SYP'): MoneyEntry => ({
+    id: `mo-${++i}`, owner_id: owner, kind, amount, currency, category, scope,
+    land_id: scope === 'land' ? target : null, animal_id: null, house_id: scope === 'poultry' ? target : null,
+    quantity, unit, occurred_on: day(ago), note, created_at: daysAgo(ago),
+  });
+  return [
+    m(farmer, 'cost', 1_600_000, 'seed', 'land', 'land-1', 70, 800, 'kg', 'قمح شام 6'),
+    m(farmer, 'cost', 1_100_000, 'fertilizer', 'land', 'land-1', 65, 10, 'bag', 'يوريا'),
+    m(farmer, 'cost', 600_000, 'fuel', 'land', 'land-1', 64, null, null, 'حراثة وبذار'),
+    m(farmer, 'cost', 450_000, 'labour', 'land', 'land-2', 30, 6, 'day', 'تقليم الزيتون'),
+    m(farmer, 'cost', 2_400_000, 'feed', 'herd', null, 20, 1, 'ton', 'شعير وكسبة'),
+    m(farmer, 'cost', 180_000, 'medicine', 'herd', null, 15, null, null, 'لقاح التسمم المعوي'),
+    m(farmer, 'income', 3_900_000, 'milk', 'herd', null, 3, 600, 'litre', 'حليب البقرة هولشتاين لشهر'),
+    m(farmer, 'income', 2_200_000, 'animal_sale', 'herd', null, 9, 2, 'head', 'خروفان'),
+    m(farmer, 'cost', 150_000, 'transport', 'farm', null, 9),
+    m(poul, 'cost', 19_500_000, 'feed', 'poultry', 'ph-1', 25, 13, 'ton', 'علف بياض'),
+    m(poul, 'cost', 1_200_000, 'medicine', 'poultry', 'ph-1', 18),
+    m(poul, 'cost', 3_000_000, 'labour', 'farm', null, 5, 2, 'head', 'عاملان لشهر'),
+    m(poul, 'income', 31_000_000, 'eggs', 'poultry', 'ph-1', 4, 9300, 'tray', 'بيض مائدة'),
+    m(poul, 'income', 1_150, 'chicks', 'poultry', 'ph-2', 33, 3700, 'head', 'دفعة 13', 'USD'),
+  ];
 }
 
 export function createDemoBackend(): Backend {
@@ -293,6 +322,7 @@ export function createDemoBackend(): Backend {
       d.houses = d.houses.filter((x) => x.owner_id !== id);
       d.plogs = d.plogs.filter((x) => x.owner_id !== id);
       d.batches = d.batches.filter((x) => x.owner_id !== id);
+      d.money = d.money.filter((x) => x.owner_id !== id);
       d.animals = d.animals.filter((x) => x.owner_id !== id);
       d.events = d.events.filter((x) => !myAnimals.has(x.animal_id));
       d.requests = d.requests.filter((x) => x.requester_id !== id).map((r) => (r.assignee_id === id ? { ...r, assignee_id: null } : r));
@@ -461,6 +491,29 @@ export function createDemoBackend(): Backend {
     },
 
     // ---- poultry: owner only (admins read), same as the database rules
+    async listMoney(filter = {}) {
+      const { d, p } = await me(); // owner only: admins do not see anyone's money
+      return d.money
+        .filter((e) => e.owner_id === p.id)
+        .filter((e) => (!filter.from || e.occurred_on >= filter.from) && (!filter.to || e.occurred_on <= filter.to))
+        .filter((e) => !filter.scope || e.scope === filter.scope)
+        .filter((e) => !filter.targetId || e.land_id === filter.targetId || e.house_id === filter.targetId || e.animal_id === filter.targetId)
+        .sort((a, b) => (a.occurred_on === b.occurred_on ? b.created_at.localeCompare(a.created_at) : b.occurred_on.localeCompare(a.occurred_on)));
+    },
+    async addMoney(input) {
+      const { d, p } = await me();
+      if (!(input.amount > 0)) throw new AppError('اكتب المبلغ.', 'invalid');
+      const mine = (input.land_id == null || d.lands.some((l) => l.id === input.land_id && l.owner_id === p.id)) &&
+        (input.house_id == null || d.houses.some((h) => h.id === input.house_id && h.owner_id === p.id)) &&
+        (input.animal_id == null || d.animals.some((a) => a.id === input.animal_id && a.owner_id === p.id));
+      if (!mine) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const e: MoneyEntry = { ...input, id: uuid(), owner_id: p.id, created_at: now() };
+      d.money.unshift(e); await save(); return e;
+    },
+    async deleteMoney(id) {
+      const { d, p } = await me();
+      d.money = d.money.filter((e) => !(e.id === id && e.owner_id === p.id)); await save();
+    },
     async listHouses() { const { d, p } = await me(); return d.houses.filter((h) => h.owner_id === p.id); },
     async getHouse(id) {
       const { d, p } = await me();
