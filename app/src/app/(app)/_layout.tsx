@@ -1,5 +1,6 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
+import { Tabs, router } from 'expo-router';
+import React, { useEffect } from 'react';
+import { onNotificationTap } from '../../lib/notify';
 import { Sidebar } from '../../components/Sidebar';
 import { TabIcon } from '../../components/TabIcon';
 import { useWide } from '../../lib/layout';
@@ -12,6 +13,8 @@ export default function AppTabs() {
   const isPro = profile?.role === 'vet' || profile?.role === 'agronomist';
   const isAdmin = profile?.role === 'admin';
   const wide = useWide();
+  // A tapped reminder opens the screen it is about.
+  useEffect(() => onNotificationTap((route) => router.push(route as never)), []);
   const hasFarm = profile?.role === 'member' && !!(profile.farms || profile.raises_livestock || profile.keeps_poultry);
   return (
     <Tabs

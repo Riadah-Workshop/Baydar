@@ -12,7 +12,8 @@ export type Profile = {
   full_name: string;
   phone: string | null; // verified sign-in phone
   email: string | null; // sign-in email
-  contact_phone: string | null; // optional, typed by the user, shown to the pro after acceptance
+  contact_phone: string | null;
+  notify_frost?: boolean; // optional, typed by the user, shown to the pro after acceptance
   governorate: string | null;
   village: string | null;
   role: AppRole;

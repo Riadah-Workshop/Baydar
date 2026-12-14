@@ -201,6 +201,9 @@ export function createSupabaseBackend(): Backend {
     },
 
     // ---- poultry
+    async registerPushToken(token, platform) {
+      await run(sb.rpc('register_push_token', { p_token: token, p_platform: platform }));
+    },
     async listMoney(filter = {}) {
       const id = await uid();
       let q = sb.from('money_entries').select('*').eq('owner_id', id);

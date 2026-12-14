@@ -71,6 +71,13 @@
           "photosPermission": "يستخدم بيدر الصور لإرفاق صورة بنقطة في مخطط أرضك.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1F4D3A",
+          "defaultChannel": "reminders"
+        }
       ]
     ],
     "scheme": "baydar",

@@ -24,7 +24,8 @@ export interface Backend {
   deleteAccount(): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
-  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone'>>): Promise<Profile>;
+  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost'>>): Promise<Profile>;
+  registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>; // for server alerts such as frost
   requestVerification(licenceNumber: string): Promise<void>;
   // --- land
   listLands(): Promise<Land[]>;

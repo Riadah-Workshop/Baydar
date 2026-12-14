@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
@@ -83,6 +84,13 @@ export default function Account() {
               <Switch value={profile.available} onValueChange={(v) => run('av', async () => { await api.updateMyProfile({ available: v }); }, v ? 'أنت متاح الآن.' : 'لن تصلك طلبات جديدة.')} />
             </View>
           )}
+        </Card>
+      ) : null}
+
+      {profile.role === 'member' ? (
+        <Card onPress={() => router.push('/account/reminders')}>
+          <H2>التذكيرات والتنبيهات</H2>
+          <P small>اللقاحات، والفقاسة، وتسجيل الإنتاج، ومهام الأرض، والصقيع، وتذكيراتك الخاصة.</P>
         </Card>
       ) : null}
 
