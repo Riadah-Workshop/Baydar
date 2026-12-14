@@ -83,3 +83,7 @@ content_path = "./supabase/templates/recovery.html"
 [functions.frost-alerts]
 # Called by the daily schedule with the x-cron-secret header, not by users.
 verify_jwt = false
+
+[functions.diagnose]
+# Signed-in users only; the function also checks the daily limit.
+verify_jwt = true

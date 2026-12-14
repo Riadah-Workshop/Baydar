@@ -26,7 +26,7 @@ const WHAT: Record<QueuedMethod, string> = {
   savePoultryLog: 'سجل المدجنة', createHatchBatch: 'دفعة تفقيس', updateHatchBatch: 'تحديث دفعة', addLandPoint: 'نقطة أرض',
 };
 const READS = ['getMyProfile', 'listLands', 'getLand', 'listLandPoints', 'listAnimals', 'getAnimal', 'listAnimalEvents', 'listHouses', 'getHouse',
-  'listPoultryLogs', 'listHatchBatches', 'getHatchBatch', 'listRequests', 'getRequest', 'listMessages', 'listBroadcasts', 'listMoney'] as const;
+  'listPoultryLogs', 'listHatchBatches', 'getHatchBatch', 'listRequests', 'getRequest', 'listMessages', 'listBroadcasts', 'listMoney', 'listDiagnoses'] as const;
 
 const uuid = () =>
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

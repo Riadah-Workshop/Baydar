@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type TabIconName = 'home' | 'land' | 'herd' | 'requests' | 'admin' | 'account' | 'poultry' | 'money';
+export type TabIconName = 'home' | 'land' | 'herd' | 'requests' | 'admin' | 'account' | 'poultry' | 'money' | 'camera';
 
 export function TabIcon({ name, color, size = 24 }: { name: TabIconName; color: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -14,6 +14,7 @@ export function TabIcon({ name, color, size = 24 }: { name: TabIconName; color: 
       {name === 'admin' && <Path {...p} d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4" />}
       {name === 'poultry' && <><Path {...p} d="M12 3c3.5 0 6 5 6 9.5S15.3 20 12 20s-6-3-6-7.5S8.5 3 12 3z" /><Path {...p} d="M9 14h6" /></>}
       {name === 'money' && <><Rect {...p} x={3} y={6} width={18} height={12} rx={2} /><Circle {...p} cx={12} cy={12} r={3} /><Path {...p} d="M7 9v.01M17 15v.01" /></>}
+      {name === 'camera' && <><Path {...p} d="M4 8h3l2-3h6l2 3h3v11H4z" /><Circle {...p} cx={12} cy={13} r={3.5} /></>}
       {name === 'account' && <><Circle {...p} cx={12} cy={8} r={4} /><Path {...p} d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>}
     </Svg>
   );

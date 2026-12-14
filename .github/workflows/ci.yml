@@ -71,10 +71,12 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type check
-        run: deno check supabase/functions/send-otp/index.ts supabase/functions/frost-alerts/index.ts
+        run: deno check supabase/functions/send-otp/index.ts supabase/functions/frost-alerts/index.ts supabase/functions/diagnose/index.ts
       - name: End-to-end test with fake WhatsApp and SMS servers
         run: deno test --allow-net --allow-env --allow-run --allow-read supabase/functions/send-otp/hook_test.ts
         env:
           NO_PROXY: 127.0.0.1,localhost
       - name: Frost alerts with a fake forecast and push service
         run: deno test supabase/functions/frost-alerts/core_test.ts
+      - name: Photo diagnosis with a fake model
+        run: deno test supabase/functions/diagnose/core_test.ts

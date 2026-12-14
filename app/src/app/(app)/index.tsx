@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Icon3D } from '../../components/Icon3D';
 import { Badge, Banner, Card, Columns, Empty, H1, H2, P, Row, Screen } from '../../components/ui';
 import { MONTHS, recommend, seasonIndex, stageOf, taskFor } from '../../content/crops';
@@ -14,6 +14,7 @@ import type { Weather } from '../../lib/weather';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useLoad } from '../../lib/useLoad';
+import { colors } from '../../lib/theme';
 
 const ROLE_LABEL = { member: 'مزارع / مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع', admin: 'مدير المنصة' } as const;
 
@@ -121,6 +122,13 @@ export default function Home() {
               <P small>{data?.houses.length ? `${data.houses.length} عنبر · ${birds.toLocaleString('ar')} طير` : 'أضف أول عنبر لتبدأ المتابعة.'}{incubating.length ? ` · ${incubating.length} دفعة في الحاضنة` : ''}</P>
             </View>
           </Row>
+        </Card>
+      ) : null}
+
+      {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? (
+        <Card onPress={() => router.push('/diagnose')} style={{ backgroundColor: colors.green, borderColor: colors.green }}>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'right' }}>صوّر المشكلة</Text>
+          <Text style={{ color: '#E8F0EA', textAlign: 'right' }}>نبتة مريضة أو حيوان أو طير؟ صوّره لتعرف الأسباب المحتملة وما تفعله أولاً.</Text>
         </Card>
       ) : null}
 

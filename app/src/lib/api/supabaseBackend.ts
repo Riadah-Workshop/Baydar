@@ -4,7 +4,7 @@ import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry,
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis,
 } from './types';
 import { isEmail } from '../login';
 
@@ -210,6 +210,37 @@ export function createSupabaseBackend(): Backend {
     // ---- poultry
     async registerPushToken(token, platform) {
       await run(sb.rpc('register_push_token', { p_token: token, p_platform: platform }));
+    },
+    async diagnose(input) {
+      const { uri: _uri, ...body } = input;
+      void _uri;
+      const { data, error } = await sb.functions.invoke('diagnose', { body });
+      if (error) {
+        // The function answers { error: { code, message } } in Arabic; a missing answer means no connection.
+        const ctx = (error as { context?: Response }).context;
+        const j = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+        if (j?.error?.message) throw new AppError(j.error.message, j.error.code ?? 'unknown');
+        throw new AppError('تعذّر الاتصال. التشخيص يحتاج إنترنت.', 'network');
+      }
+      const d = data as Diagnosis;
+      return { ...d, photo_url: input.uri ?? null };
+    },
+    async listDiagnoses() {
+      const id = await uid();
+      const rows = (await run(sb.from('diagnoses').select('*').eq('owner_id', id).order('created_at', { ascending: false }).limit(50))) as Diagnosis[];
+      const paths = rows.map((r) => r.photo_path).filter((p): p is string => !!p);
+      if (!paths.length) return rows;
+      const { data } = await sb.storage.from('diagnosis-photos').createSignedUrls(paths, 3600);
+      const url = new Map((data ?? []).map((x) => [x.path, x.signedUrl]));
+      return rows.map((r) => ({ ...r, photo_url: r.photo_path ? url.get(r.photo_path) ?? null : null }));
+    },
+    async deleteDiagnosis(id) {
+      const row = (await run(sb.from('diagnoses').select('photo_path').eq('id', id).maybeSingle())) as { photo_path: string | null } | null;
+      if (row?.photo_path) await sb.storage.from('diagnosis-photos').remove([row.photo_path]);
+      await run(sb.from('diagnoses').delete().eq('id', id));
+    },
+    async diagnosisQuota() {
+      return (await run(sb.rpc('my_diagnosis_quota'))) as number;
     },
     async listMoney(filter = {}) {
       const id = await uid();
