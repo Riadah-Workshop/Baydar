@@ -31,6 +31,10 @@ export default function RootLayout() {
       document.documentElement.dir = 'rtl';
       document.documentElement.lang = 'ar';
       document.title = 'بيدر';
+      // The real website keeps working offline after the first visit (public/sw.js). Not in the trial build.
+      if (!process.env.EXPO_PUBLIC_WEB_RESET_PATH && 'serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
     }
   }, []);
   const webDir = Platform.OS === 'web' ? ({ dir: 'rtl' } as object) : {};

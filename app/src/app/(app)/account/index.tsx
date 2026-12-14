@@ -4,7 +4,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Badge, Banner, Button, Card, Chip, Field, H1, H2, P, PasswordMeter, Screen } from '../../../components/ui';
 import { GOVERNORATES } from '../../../content/governorates';
-import { api } from '../../../lib/api';
+import { api, offline } from '../../../lib/api';
 import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync, notify } from '../../../lib/confirm';
@@ -43,6 +43,13 @@ export default function Account() {
     run('act', async () => { await api.updateMyProfile(next); }, 'حُفظ. تغيّر الشريط السفلي حسب اختيارك. بياناتك السابقة محفوظة.');
   };
 
+  // Unsent field records would be lost on sign-out: try to send them, then ask.
+  const safeSignOut = async () => {
+    await offline.sync();
+    const n = offline.status().pending;
+    if (n && !(await confirmAsync('تغييرات لم تُرسل', `${n} تغيير لم يصل إلى الخادم بعد (لا يوجد اتصال). إذا خرجت الآن ستضيع.`, 'اخرج وامسحها'))) return;
+    await signOut();
+  };
   return (
     <Screen size="form">
       <H1>حسابي</H1>
@@ -137,7 +144,7 @@ export default function Account() {
         <P small>• تستطيع حذف حسابك وكل بياناتك في أي وقت.</P>
       </Card>
 
-      <Button title="تسجيل الخروج" variant="secondary" onPress={signOut} />
+      <Button title="تسجيل الخروج" variant="secondary" onPress={safeSignOut} />
 
       <Card style={{ borderColor: colors.badBg }}>
         <H2>حذف الحساب</H2>
