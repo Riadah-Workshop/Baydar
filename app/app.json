@@ -14,7 +14,9 @@
       },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "ar",
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "NSMicrophoneUsageDescription": "يستخدم بيدر الميكروفون عندما تضغط زر «اسأل بيدر» لتقول سؤالك بصوتك، ولا يسجّل شيئاً في غير ذلك.",
+        "NSMotionUsageDescription": "لا يستخدم بيدر حركة الهاتف لجمع أي معلومات عنك؛ قد تطلبها مكتبة العرض ثلاثي الأبعاد فقط."
       }
     },
     "android": {
@@ -52,7 +54,12 @@
           }
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "يستخدم بيدر بصمة الوجه فقط إذا اخترت حماية حسابك بها على هذا الهاتف."
+        }
+      ],
       [
         "expo-localization",
         {
@@ -72,7 +79,9 @@
         {
           "locationWhenInUsePermission": "يستخدم بيدر موقع أرضك أو مدجنتك لجلب الطقس الدقيق لها فقط، ولا يشاركه مع أحد.",
           "isAndroidBackgroundLocationEnabled": false,
-          "isIosBackgroundLocationEnabled": false
+          "isIosBackgroundLocationEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": "يستخدم بيدر موقع أرضك أو مدجنتك لجلب الطقس الدقيق لها فقط، ولا يشاركه مع أحد. لا يستخدم الموقع في الخلفية.",
+          "locationAlwaysPermission": "يستخدم بيدر موقع أرضك أو مدجنتك لجلب الطقس الدقيق لها فقط، ولا يشاركه مع أحد. لا يستخدم الموقع في الخلفية."
         }
       ],
       [
@@ -80,7 +89,7 @@
         {
           "cameraPermission": "يستخدم بيدر الكاميرا لتصوير النبتة أو الحيوان أو الطير المريض لتشخيصه، ولتصوير نقاط أرضك في مخطط الأرض.",
           "photosPermission": "يستخدم بيدر صورك المختارة فقط: للتشخيص بالصورة، أو لإرفاقها بنقطة في مخطط أرضك.",
-          "microphonePermission": false
+          "microphonePermission": "يستخدم بيدر الميكروفون عندما تضغط زر «اسأل بيدر» لتقول سؤالك بصوتك، ولا يسجّل شيئاً في غير ذلك."
         }
       ],
       [
@@ -93,7 +102,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "يستخدم بيدر الميكروفون لتسأل بصوتك.",
+          "microphonePermission": "يستخدم بيدر الميكروفون عندما تضغط زر «اسأل بيدر» لتقول سؤالك بصوتك، ولا يسجّل شيئاً في غير ذلك.",
           "speechRecognitionPermission": "يحوّل بيدر سؤالك المسموع إلى نص.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
