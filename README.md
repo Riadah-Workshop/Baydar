@@ -96,9 +96,9 @@
 
 | الاسم | القيمة |
 | --- | --- |
-| `APPLE_API_KEY_P8` | النص الكامل لملف `.p8`، مع سطري BEGIN وEND |
-| `APPLE_API_KEY_ID` | معرّف المفتاح (Key ID) |
-| `APPLE_API_ISSUER_ID` | Issuer ID |
+| `APP_STORE_CONNECT_KEY` | النص الكامل لملف `.p8`، مع سطري BEGIN وEND (أو النص نفسه بترميز base64) |
+| `APP_STORE_CONNECT_KEY_ID` | معرّف المفتاح (Key ID) |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID |
 | `APPLE_TEAM_ID` | Team ID من developer.apple.com → Membership |
 
 للبناء: **Actions → Build iPhone app → Run workflow** (30 إلى 40 دقيقة). بعد أن تعالجه Apple يظهر في **TestFlight**: ثبّت تطبيق TestFlight على الآيفون وجرّبه، وأضف مختبرين حتى 10,000 برابط عام. النشر في App Store بعد مراجعة Apple، من App Store Connect.
