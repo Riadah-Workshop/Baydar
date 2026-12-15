@@ -26,8 +26,8 @@ jobs:
       PW: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
       KEY_GPG: app/android-signing/baydar-upload.jks.gpg
       # Public values (the website uses the same): the Supabase address and its publishable key.
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://snevachyfgeaonemsjau.supabase.co' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_MDBF8IBl4Es2pDcP3f2wDQ_XFdqwLuE' }}
       EXPO_PUBLIC_AUTH_METHODS: ${{ vars.EXPO_PUBLIC_AUTH_METHODS || 'email' }}
     steps:
       - uses: actions/checkout@v4
