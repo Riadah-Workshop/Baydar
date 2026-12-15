@@ -80,14 +80,18 @@ jobs:
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: supabase/setup-cli@v1
+      - uses: actions/setup-node@v4
         if: steps.check.outputs.ok == 'true'
         with:
-          version: latest
+          node-version: 22
       - name: Deploy
         if: steps.check.outputs.ok == 'true'
         run: |
-          supabase functions deploy send-otp --no-verify-jwt --project-ref "$PROJECT_REF"
-          supabase functions deploy frost-alerts --no-verify-jwt --project-ref "$PROJECT_REF"
-          supabase functions deploy diagnose --project-ref "$PROJECT_REF"
-          supabase functions deploy ask --project-ref "$PROJECT_REF"
+          # The CLI comes from npm (its version lookup on GitHub's API can hit the rate limit).
+          npm install --no-save --no-audit --no-fund supabase@latest >/dev/null
+          SB=./node_modules/.bin/supabase
+          $SB --version
+          $SB functions deploy send-otp --no-verify-jwt --project-ref "$PROJECT_REF"
+          $SB functions deploy frost-alerts --no-verify-jwt --project-ref "$PROJECT_REF"
+          $SB functions deploy diagnose --project-ref "$PROJECT_REF"
+          $SB functions deploy ask --project-ref "$PROJECT_REF"
