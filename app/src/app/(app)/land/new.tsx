@@ -1,34 +1,46 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { Banner, Button, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { ZONES } from '../../../content/governorates';
 import { regionZone } from '../../../content/places';
 import { PlacePicker } from '../../../components/PlacePicker';
 import { CROPS } from '../../../content/crops';
 import { api, type Irrigation, type Land } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { toLatinDigits } from '../../../lib/phone';
-import { errorText } from '../../../lib/useLoad';
+import { parseNumber } from '../../../lib/phone';
+import { errorText, useLoad } from '../../../lib/useLoad';
 import { pickLocation } from '../../../lib/location';
 
-const num = (s: string) => { const v = parseFloat(toLatinDigits(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = parseNumber;
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
 
-export default function NewLand() {
+const str = (n: number | null | undefined) => (n == null ? '' : String(n));
+
+/** New land, or `?id=` to edit one (name, place, water, soil test…). */
+export default function LandFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data, loading } = useLoad(async () => (id ? api.getLand(id) : null), [id]);
+  if (id && loading && !data) return <Screen><Loading /></Screen>;
+  if (id && !data) return <Screen><Banner tone="bad" text="الأرض غير موجودة." /></Screen>;
+  return <LandForm initial={data ?? undefined} />;
+}
+
+function LandForm({ initial }: { initial?: Land }) {
   const { profile } = useAuth();
-  const [name, setName] = useState('');
-  const [gov, setGov] = useState(profile?.governorate ?? '');
-  const [village, setVillage] = useState(profile?.village ?? '');
-  const [area, setArea] = useState('');
-  const [irr, setIrr] = useState<Irrigation>('rainfed');
-  const [zone, setZone] = useState<number>(regionZone(profile?.country, profile?.governorate) ?? 2);
-  const [ph, setPh] = useState('');
-  const [ec, setEc] = useState('');
-  const [om, setOm] = useState('');
-  const [texture, setTexture] = useState<Land['texture']>(null);
-  const [prev, setPrev] = useState<string[]>([]);
-  const [point, setPoint] = useState<{ lat: number; lon: number } | null>(null);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [gov, setGov] = useState(initial ? initial.governorate ?? '' : profile?.governorate ?? '');
+  const [village, setVillage] = useState(initial ? initial.village ?? '' : profile?.village ?? '');
+  const [area, setArea] = useState(str(initial?.area_dunam));
+  const [irr, setIrr] = useState<Irrigation>(initial?.irrigation ?? 'rainfed');
+  const [zone, setZone] = useState<number>(initial?.stability_zone ?? regionZone(profile?.country, profile?.governorate) ?? 2);
+  const [ph, setPh] = useState(str(initial?.soil_ph));
+  const [ec, setEc] = useState(str(initial?.soil_ec));
+  const [om, setOm] = useState(str(initial?.organic_matter));
+  const [texture, setTexture] = useState<Land['texture']>(initial?.texture ?? null);
+  const [prev, setPrev] = useState<string[]>(initial?.previous_crops ?? []);
+  const [point, setPoint] = useState<{ lat: number; lon: number } | null>(
+    initial?.latitude != null && initial.longitude != null ? { lat: initial.latitude, lon: initial.longitude } : null);
   const [locMsg, setLocMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,13 +51,18 @@ export default function NewLand() {
     const p = ph ? num(ph) : null, e = ec ? num(ec) : null;
     if (ph && (p == null || p < 3 || p > 11)) { setError('قيمة pH بين 3 و11.'); return; }
     if (ec && (e == null || e < 0 || e > 100)) { setError('قيمة الملوحة غير صحيحة.'); return; }
+    const o = om ? num(om) : null, a = area ? num(area) : null;
+    if (om && (o == null || o < 0 || o > 100)) { setError('المادة العضوية نسبة بين 0 و100.'); return; }
+    if (area && (a == null || a <= 0)) { setError('المساحة رقم أكبر من صفر.'); return; }
     setBusy(true);
     try {
-      const land = await api.createLand({
-        name: name.trim(), governorate: gov || null, village: village.trim() || null, area_dunam: area ? num(area) : null,
-        irrigation: irr, stability_zone: zone, soil_ph: p, soil_ec: e, organic_matter: om ? num(om) : null,
+      const fields = {
+        name: name.trim(), governorate: gov || null, village: village.trim() || null, area_dunam: a,
+        irrigation: irr, stability_zone: zone, soil_ph: p, soil_ec: e, organic_matter: o,
         texture, previous_crops: prev, latitude: point?.lat ?? null, longitude: point?.lon ?? null,
-      });
+      };
+      if (initial) { await api.updateLand(initial.id, fields); router.back(); return; }
+      const land = await api.createLand(fields);
       router.replace(`/land/${land.id}`);
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
@@ -54,13 +71,13 @@ export default function NewLand() {
   return (
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
-      <H1>أرض جديدة</H1>
+      <H1>{initial ? `تعديل ${initial.name}` : 'أرض جديدة'}</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <Field label="اسم الأرض" value={name} onChangeText={setName} maxLength={60} />
       <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null} regionTitle="المكان"
         onRegion={(r) => { setGov(r); setZone(regionZone(profile?.country, r) ?? zone); }} />
       <Field label="القرية (اختياري)" value={village} onChangeText={setVillage} />
-      <Button title={point ? 'تم تحديد موقع الأرض ✓' : 'حدد موقع الأرض من هاتفي (اختياري)'} variant="secondary"
+      <Button title={point ? 'تم تحديد موقع الأرض ✓ (اضغط لتحديثه)' : 'حدد موقع الأرض من هاتفي (اختياري)'} variant="secondary"
         onPress={async () => { setLocMsg(null); const r = await pickLocation(); if (r.ok) setPoint(r.point); setLocMsg(r.message); }} />
       {locMsg ? <P small muted>{locMsg}</P> : <P small muted>قف في أرضك واضغط الزر ليكون الطقس والتوصيات لأرضك بالضبط. بدونه نستخدم طقس مركز المحافظة.</P>}
       <Field label="المساحة بالدونم (اختياري)" value={area} onChangeText={setArea} keyboardType="decimal-pad" />
@@ -88,7 +105,7 @@ export default function NewLand() {
           <Chip key={c.code} label={c.name} selected={prev.includes(c.code)} onPress={() => setPrev(prev.includes(c.code) ? prev.filter((x) => x !== c.code) : [...prev, c.code])} />
         ))}
       </View>
-      <Button title="احفظ واعرض التوصيات" onPress={save} loading={busy} />
+      <Button title={initial ? 'احفظ التعديلات' : 'احفظ واعرض التوصيات'} onPress={save} loading={busy} />
     </Screen>
   );
 }

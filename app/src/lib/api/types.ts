@@ -169,7 +169,7 @@ export type HatchBatch = {
   created_at: string;
 };
 export type HatchBatchInput = (Pick<HatchBatch, 'name' | 'source_house_id' | 'set_on' | 'eggs_set' | 'notes'>) & { id?: string }; // id chosen on the phone when saved offline
-export type HatchBatchPatch = Partial<Pick<HatchBatch, 'infertile' | 'hatched' | 'status' | 'notes'>>;
+export type HatchBatchPatch = Partial<Pick<HatchBatch, 'infertile' | 'hatched' | 'status' | 'notes' | 'name' | 'source_house_id' | 'set_on' | 'eggs_set'>>;
 
 // ---- land scan
 export type LandPointKind = 'corner' | 'soil' | 'tree' | 'water' | 'rock' | 'entrance' | 'note';

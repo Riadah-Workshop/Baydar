@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Banner, Button, Card, Columns, Confidence, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
@@ -26,7 +26,8 @@ function Avatar({ r }: { r: Recommendation }) {
 export default function LandDetail() {
   const { profile } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: land, loading, error } = useLoad(() => api.getLand(id!), [id]);
+  const { data: land, loading, error, reload } = useLoad(() => api.getLand(id!), [id]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload])); // back from editing
   const [open, setOpen] = useState<string | null>(null);
   const [month, setMonth] = useState(seasonIndex());
   const [err, setErr] = useState<string | null>(null);
@@ -50,7 +51,10 @@ export default function LandDetail() {
       <H1>{land.name}</H1>
       <P small muted>{[land.governorate, land.village].filter(Boolean).join(' · ')} · منطقة {ZONES[land.stability_zone ?? 2]}</P>
       {err ? <Banner tone="bad" text={err} /> : null}
-      {land.soil_ph == null && land.soil_ec == null ? <Banner text="بلا تحليل تربة: التوصيات تقريبية. حلّل تربتك في أقرب مخبر زراعي لنتيجة أدق." /> : null}
+      <Button title="✎ تعديل الأرض وتحليل التربة" variant="secondary" onPress={() => router.push({ pathname: '/land/new', params: { id: land.id } })} />
+      {land.soil_ph == null && land.soil_ec == null
+        ? <Banner text="بلا تحليل تربة: التوصيات تقريبية. حلّل تربتك في أقرب مخبر زراعي، ثم أضف النتيجة من «تعديل الأرض»." />
+        : <P small muted>تحليل التربة: {[land.soil_ph != null && `pH ${land.soil_ph}`, land.soil_ec != null && `الملوحة ${land.soil_ec} dS/m`, land.organic_matter != null && `مادة عضوية ${land.organic_matter}٪`].filter(Boolean).join(' · ')}</P>}
 
       <Columns flex={[2, 3]}>
       <>

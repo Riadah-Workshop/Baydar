@@ -126,7 +126,10 @@ export default function Money() {
                 </View>
                 <Amount value={e.amount} currency={e.currency} weight="800" sign={e.kind === 'cost' ? '−' : '+'} color={e.kind === 'cost' ? colors.badInk : colors.goodInk} />
               </Row>
-              <Button title="حذف" variant="ghost" onPress={() => remove(e)} />
+              <Row>
+                <Button title="تعديل" variant="ghost" onPress={() => router.push({ pathname: '/money/new', params: { id: e.id } })} />
+                <Button title="حذف" variant="ghost" onPress={() => remove(e)} />
+              </Row>
             </Card>
           ))}
         </>

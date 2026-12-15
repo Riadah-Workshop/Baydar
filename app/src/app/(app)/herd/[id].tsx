@@ -1,13 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
 import { Badge, Banner, Button, Card, Chip, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MONTHS, seasonIndex } from '../../../content/crops';
 import { HOLSTEIN, VACCINES, ageLabel, expectedMilk, isHolstein, milkAdvice, speciesInfo } from '../../../content/livestock';
-import { toLatinDigits } from '../../../lib/phone';
+import { parseNumber, toLatinDigits } from '../../../lib/phone';
 import { colors } from '../../../lib/theme';
-import { api, type AnimalEventKind } from '../../../lib/api';
+import { api, type AnimalEvent, type AnimalEventKind } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { errorText, useLoad } from '../../../lib/useLoad';
@@ -28,6 +28,28 @@ export default function AnimalDetail() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [milk, setMilk] = useState('');
+  useFocusEffect(useCallback(() => { reload(); }, [reload])); // back from editing
+  // editing one record in place (only records you wrote yourself)
+  const [editing, setEditing] = useState<AnimalEvent | null>(null);
+  const [eTitle, setETitle] = useState('');
+  const [eDate, setEDate] = useState('');
+  const [eDue, setEDue] = useState('');
+  const startEdit = (e: AnimalEvent) => { setEditing(e); setETitle(e.title); setEDate(e.occurred_on ?? ''); setEDue(e.due_on ?? ''); setErr(null); };
+  const saveEdit = async () => {
+    if (!editing) return;
+    const d = toLatinDigits(eDate.trim()), due = toLatinDigits(eDue.trim());
+    const ok = (x: string) => !x || (/^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x)));
+    if (!eTitle.trim()) { setErr('اكتب ما حدث.'); return; }
+    if (!ok(d) || !ok(due)) { setErr('اكتب التاريخ هكذا: 2026-12-15'); return; }
+    try {
+      await api.updateAnimalEvent(editing.id, { title: eTitle.trim().slice(0, 120), occurred_on: d || null, due_on: due || null });
+      setEditing(null); await reload();
+    } catch (x) { setErr(errorText(x)); }
+  };
+  const removeEvent = async (e: AnimalEvent) => {
+    if (!(await confirmAsync('حذف من السجل', e.title, 'احذف'))) return;
+    try { await api.deleteAnimalEvent(e.id); await reload(); } catch (x) { setErr(errorText(x)); }
+  };
   const [showFacts, setShowFacts] = useState(false);
   const [now] = useState(() => Date.now());
   const month = seasonIndex();
@@ -45,7 +67,7 @@ export default function AnimalDetail() {
   const dim = lastBirth ? Math.floor((now - Date.parse((lastBirth.occurred_on ?? lastBirth.created_at.slice(0, 10)) + 'T00:00:00')) / 864e5) : null;
   const milkTip = milkAvg != null ? milkAdvice(milkAvg, dim) : null;
   const addMilk = async () => {
-    const kg = parseFloat(toLatinDigits(milk).replace(',', '.'));
+    const kg = parseNumber(milk) ?? NaN;
     if (!Number.isFinite(kg) || kg <= 0 || kg > 80) { setErr('اكتب كمية الحليب بالكيلو، بين 0 و80.'); return; }
     setBusy(true); setErr(null);
     try {
@@ -79,7 +101,9 @@ export default function AnimalDetail() {
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <Row><Icon3D name={info.icon} size={64} /><View style={{ flex: 1 }}><H1>{a.tag}</H1><P small>{info.name}{a.breed ? ` · ${a.breed}` : ''}</P></View></Row>
       {err ? <Banner tone="bad" text={err} /> : null}
+      {mine ? <Button title="✎ تعديل بيانات الحيوان" variant="secondary" onPress={() => router.push({ pathname: '/herd/new', params: { id: a.id } })} /> : null}
       {a.isolated ? <Banner text="معزول عن القطيع: راقبه يومياً واستخدم أدوات منفصلة." /> : null}
+      {a.notes ? <P small muted>{a.notes}</P> : null}
       <Card>
         <P>العمر: {ageLabel(a.age_estimate_months)}{a.head_count > 1 ? ` · ${a.head_count} رأس` : ''}</P>
         {info.gestationDays ? <P small muted>مدة الحمل نحو {info.gestationDays} يوماً</P> : null}
@@ -141,8 +165,25 @@ export default function AnimalDetail() {
         <H2>السجل</H2>
         {events.length === 0 ? <P small muted>لا سجلات بعد.</P> : events.map((e) => (
           <View key={e.id} style={{ gap: 2 }}>
-            <Row><Badge label={KIND[e.kind]} /><P small>{e.title}</P></Row>
-            <P small muted>{e.occurred_on ?? e.created_at.slice(0, 10)}{e.withdrawal_days ? ` · فترة سحب ${e.withdrawal_days} يوم: لا يُباع الحليب أو اللحم خلالها` : ''}</P>
+            {editing?.id === e.id ? (
+              <View style={{ gap: 6 }}>
+                <Field label="ما حدث" value={eTitle} onChangeText={setETitle} maxLength={120} />
+                <Field label="التاريخ" value={eDate} onChangeText={setEDate} placeholder="2026-12-15" textAlign="left" />
+                <Field label="الموعد التالي (اختياري)" value={eDue} onChangeText={setEDue} placeholder="2027-01-15" textAlign="left" />
+                <Row><Button title="احفظ" onPress={saveEdit} /><Button title="إلغاء" variant="ghost" onPress={() => setEditing(null)} /></Row>
+              </View>
+            ) : (
+              <>
+                <Row><Badge label={KIND[e.kind]} /><P small style={{ flex: 1 }}>{e.title}</P></Row>
+                <P small muted>{e.occurred_on ?? e.created_at.slice(0, 10)}{e.due_on ? ` · الموعد التالي ${e.due_on}` : ''}{e.withdrawal_days ? ` · فترة سحب ${e.withdrawal_days} يوم: لا يُباع الحليب أو اللحم خلالها` : ''}</P>
+                {e.created_by === userId ? (
+                  <Row>
+                    <Button title="تعديل" variant="ghost" onPress={() => startEdit(e)} />
+                    <Button title="حذف" variant="ghost" onPress={() => removeEvent(e)} />
+                  </Row>
+                ) : null}
+              </>
+            )}
             <Divider />
           </View>
         ))}

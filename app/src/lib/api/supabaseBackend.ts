@@ -80,6 +80,13 @@ async function listFiles(sb: SupabaseClient, bucket: string, folder: string): Pr
   }
 }
 
+/** An update or delete that matched no row: the record is not this user's (or no longer exists). */
+function mine(rows: unknown): unknown {
+  const list = rows as unknown[] | null;
+  if (!list || !list.length) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+  return list[0];
+}
+
 export function createSupabaseBackend(): Backend {
   const sb: SupabaseClient = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
@@ -243,6 +250,9 @@ export function createSupabaseBackend(): Backend {
     async getLand(id) {
       return run(sb.from('lands').select('*').eq('id', id).maybeSingle()) as Promise<Land | null>;
     },
+    async updateLand(id, patch) {
+      return mine(await run(sb.from('lands').update(patch).eq('id', id).select('*'))) as Land;
+    },
     async createLand(input) {
       const owner_id = await uid();
       return run(sb.from('lands').insert({ ...input, owner_id }).select('*').single()) as Promise<Land>;
@@ -352,6 +362,10 @@ export function createSupabaseBackend(): Backend {
       // numeric columns arrive as strings
       return rows.map((r) => ({ ...r, amount: Number(r.amount), quantity: r.quantity == null ? null : Number(r.quantity) }));
     },
+    async updateMoney(id, patch) {
+      const r = mine(await run(sb.from('money_entries').update(patch).eq('id', id).select('*'))) as MoneyEntry;
+      return { ...r, amount: Number(r.amount), quantity: r.quantity == null ? null : Number(r.quantity) };
+    },
     async addMoney(input) {
       const owner_id = await uid();
       const r = (await run(sb.from('money_entries').insert({ ...input, owner_id }).select('*').single())) as MoneyEntry;
@@ -366,6 +380,9 @@ export function createSupabaseBackend(): Backend {
     },
     async getHouse(id) {
       return run(sb.from('poultry_houses').select('*').eq('id', id).maybeSingle()) as Promise<PoultryHouse | null>;
+    },
+    async updateHouse(id, patch) {
+      return mine(await run(sb.from('poultry_houses').update(patch).eq('id', id).select('*'))) as PoultryHouse;
     },
     async createHouse(input) {
       const owner_id = await uid();
@@ -406,6 +423,9 @@ export function createSupabaseBackend(): Backend {
     async getAnimal(id) {
       return run(sb.from('animals').select('*').eq('id', id).maybeSingle()) as Promise<Animal | null>;
     },
+    async updateAnimal(id, patch) {
+      return mine(await run(sb.from('animals').update(patch).eq('id', id).select('*'))) as Animal;
+    },
     async createAnimal(input) {
       const owner_id = await uid();
       return run(sb.from('animals').insert({ ...input, owner_id }).select('*').single()) as Promise<Animal>;
@@ -418,6 +438,12 @@ export function createSupabaseBackend(): Backend {
     },
     async listAnimalEvents(animalId) {
       return run(sb.from('animal_events').select('*').eq('animal_id', animalId).order('created_at', { ascending: false })) as Promise<AnimalEvent[]>;
+    },
+    async updateAnimalEvent(id, patch) {
+      return mine(await run(sb.from('animal_events').update(patch).eq('id', id).select('*'))) as AnimalEvent;
+    },
+    async deleteAnimalEvent(id) {
+      mine(await run(sb.from('animal_events').delete().eq('id', id).select('id')));
     },
     async addAnimalEvent(input) {
       const created_by = await uid();
