@@ -4,14 +4,40 @@
 # Files that were run by hand earlier (before this list existed) are recognised by what they created
 # and only recorded, never run twice.
 #
-#   DATABASE_URL=postgresql://...  supabase/scripts/migrate.sh          # apply
-#   DATABASE_URL=postgresql://...  supabase/scripts/migrate.sh --plan   # only show what would happen
+# Two ways to reach the database:
+#   SUPABASE_ACCESS_TOKEN=... SUPABASE_PROJECT_REF=... supabase/scripts/migrate.sh   # Supabase API (no database password)
+#   DATABASE_URL=postgresql://...                    supabase/scripts/migrate.sh   # direct connection
+# Add --plan to only show what would happen.
 set -euo pipefail
-: "${DATABASE_URL:?set DATABASE_URL}"
 cd "$(dirname "$0")/../migrations"
 PLAN=0; [[ "${1:-}" == "--plan" ]] && PLAN=1
-export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
-q() { psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtAX "$@"; }
+API="${SUPABASE_API:-https://api.supabase.com}"
+
+if [[ -n "${SUPABASE_ACCESS_TOKEN:-}" && -n "${SUPABASE_PROJECT_REF:-}" ]]; then
+  echo "using the Supabase API for project $SUPABASE_PROJECT_REF"
+  # Runs SQL through the Management API; prints the first column of the first row (t/f for booleans).
+  sql() {
+    local body out
+    body=$(jq -Rs '{query: .}' <<<"$1")
+    out=$(curl -sS --fail-with-body -X POST "$API/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+      -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body") || { echo "$out" >&2; return 1; }
+    jq -r 'if type == "array" and length > 0 then (.[0] | to_entries[0].value | if . == true then "t" elif . == false then "f" else tostring end) else "" end' <<<"$out"
+  }
+  q() { [[ "$1" == "-c" ]] && sql "$2"; }
+  run_file() { sql "begin;
+$(cat "$1")
+;
+insert into supabase_migrations.schema_migrations (version, name) values ('$2', '$3');
+commit;" >/dev/null; }
+else
+  : "${DATABASE_URL:?set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF, or DATABASE_URL}"
+  export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
+  q() { psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtAX "$@"; }
+  run_file() {
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qX --single-transaction -f "$1" \
+      -c "insert into supabase_migrations.schema_migrations (version, name) values ('$2', '$3')" >/dev/null
+  }
+fi
 
 q -c "create schema if not exists supabase_migrations;
       create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);" >/dev/null
@@ -47,11 +73,7 @@ for f in $(ls *.sql | sort); do
     recorded=$((recorded + 1)); continue
   fi
   echo "apply: $f"
-  if [[ $PLAN == 0 ]]; then
-    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qX --single-transaction \
-      -f "$f" \
-      -c "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name')" >/dev/null
-  fi
+  [[ $PLAN == 1 ]] || run_file "$f" "$version" "$name"
   applied=$((applied + 1))
 done
 echo "done: $applied applied, $recorded recorded as already there, $skipped already up to date$([[ $PLAN == 1 ]] && echo ' (plan only, nothing changed)')"
