@@ -39,6 +39,7 @@ export interface Backend {
   listLands(): Promise<Land[]>;
   getLand(id: string): Promise<Land | null>;
   createLand(input: LandInput): Promise<Land>;
+  updateLand(id: string, patch: Partial<LandInput>): Promise<Land>; // owner only
   deleteLand(id: string): Promise<void>;
   setLandLocation(id: string, lat: number, lon: number): Promise<void>;
   listLandPoints(landId: string): Promise<LandPoint[]>; // ordered by seq, photo_url resolved
@@ -49,14 +50,18 @@ export interface Backend {
   listAnimals(): Promise<Animal[]>;
   getAnimal(id: string): Promise<Animal | null>;
   createAnimal(input: AnimalInput): Promise<Animal>;
+  updateAnimal(id: string, patch: Partial<Omit<AnimalInput, 'id'>>): Promise<Animal>; // owner only
   setAnimalIsolated(id: string, isolated: boolean): Promise<void>;
   deleteAnimal(id: string): Promise<void>;
   listAnimalEvents(animalId: string): Promise<AnimalEvent[]>;
   addAnimalEvent(input: AnimalEventInput): Promise<AnimalEvent>;
+  updateAnimalEvent(id: string, patch: Partial<Pick<AnimalEvent, 'kind' | 'title' | 'details' | 'withdrawal_days' | 'occurred_on' | 'due_on'>>): Promise<AnimalEvent>; // its author only
+  deleteAnimalEvent(id: string): Promise<void>; // its author only
   // --- poultry
   listHouses(): Promise<PoultryHouse[]>;
   getHouse(id: string): Promise<PoultryHouse | null>;
   createHouse(input: PoultryHouseInput): Promise<PoultryHouse>;
+  updateHouse(id: string, patch: Partial<PoultryHouseInput>): Promise<PoultryHouse>; // owner only
   deleteHouse(id: string): Promise<void>;
   listPoultryLogs(houseId: string, days?: number): Promise<PoultryLog[]>; // newest first
   savePoultryLog(input: PoultryLogInput): Promise<void>; // one per house per day: saving again replaces it
@@ -68,6 +73,7 @@ export interface Backend {
   // --- farm money (owner only, not even admins)
   listMoney(filter?: MoneyFilter): Promise<MoneyEntry[]>; // newest first
   addMoney(input: MoneyInput): Promise<MoneyEntry>;
+  updateMoney(id: string, patch: Partial<Omit<MoneyInput, 'id'>>): Promise<MoneyEntry>;
   deleteMoney(id: string): Promise<void>;
   // --- photo diagnosis (needs internet; limited per day)
   diagnose(input: DiagnoseInput): Promise<Diagnosis>;

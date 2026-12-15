@@ -1,22 +1,32 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Card, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { SPECIES, TEETH_AGE } from '../../../content/livestock';
-import { api, type AnimalSex, type Species } from '../../../lib/api';
+import { api, type Animal, type AnimalSex, type Species } from '../../../lib/api';
 import { toLatinDigits } from '../../../lib/phone';
-import { errorText } from '../../../lib/useLoad';
+import { errorText, useLoad } from '../../../lib/useLoad';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
 const TEETH_MONTHS = [6, 15, 24, 36, 48, 66];
 
-export default function NewAnimal() {
-  const [species, setSpecies] = useState<Species>('sheep');
-  const [tag, setTag] = useState('');
-  const [breed, setBreed] = useState('عواس');
-  const [sex, setSex] = useState<AnimalSex>('female');
-  const [age, setAge] = useState('');
-  const [count, setCount] = useState('1');
+/** New animal or group, or `?id=` to edit one. */
+export default function AnimalFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data, loading } = useLoad(async () => (id ? api.getAnimal(id) : null), [id]);
+  if (id && loading && !data) return <Screen><Loading /></Screen>;
+  if (id && !data) return <Screen><Banner tone="bad" text="الحيوان غير موجود." /></Screen>;
+  return <AnimalForm initial={data ?? undefined} />;
+}
+
+function AnimalForm({ initial }: { initial?: Animal }) {
+  const [species, setSpecies] = useState<Species>(initial?.species ?? 'sheep');
+  const [tag, setTag] = useState(initial?.tag ?? '');
+  const [breed, setBreed] = useState(initial ? initial.breed ?? '' : 'عواس');
+  const [sex, setSex] = useState<AnimalSex>(initial && initial.sex !== 'group' ? initial.sex : 'female');
+  const [age, setAge] = useState(initial?.age_estimate_months != null ? String(initial.age_estimate_months) : '');
+  const [count, setCount] = useState(String(initial?.head_count ?? 1));
+  const [notes, setNotes] = useState(initial?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const info = SPECIES.find((s) => s.id === species)!;
@@ -28,10 +38,12 @@ export default function NewAnimal() {
     const heads = Math.max(1, parseInt(toLatinDigits(count), 10) || 1);
     setBusy(true);
     try {
-      const a = await api.createAnimal({
-        species, tag: tag.trim(), breed: breed.trim() || null, sex: heads > 1 ? 'group' : sex, birth_date: null,
-        age_estimate_months: Number.isFinite(months as number) ? months : null, head_count: heads, notes: null,
-      });
+      const fields = {
+        species, tag: tag.trim(), breed: breed.trim() || null, sex: heads > 1 ? 'group' as const : sex, birth_date: initial?.birth_date ?? null,
+        age_estimate_months: Number.isFinite(months as number) ? months : null, head_count: heads, notes: notes.trim() || null,
+      };
+      if (initial) { await api.updateAnimal(initial.id, fields); router.back(); return; }
+      const a = await api.createAnimal(fields);
       router.replace(`/herd/${a.id}`);
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
@@ -40,7 +52,7 @@ export default function NewAnimal() {
   return (
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
-      <H1>إضافة إلى القطيع</H1>
+      <H1>{initial ? `تعديل ${initial.tag}` : 'إضافة إلى القطيع'}</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <View style={wrap}>{SPECIES.map((s) => <Chip key={s.id} label={s.name} selected={species === s.id} onPress={() => { setSpecies(s.id); setBreed(s.breeds[0]); }} />)}</View>
       <Field label="رقم التاغ أو الاسم" value={tag} onChangeText={setTag} maxLength={40} placeholder="مثال: SY-0214" />
@@ -65,7 +77,8 @@ export default function NewAnimal() {
           <P small muted>تقدير يختلف بنحو 6 أشهر حسب السلالة والتغذية (جامعات نيو مكسيكو وساوث داكوتا وميسيسيبي).</P>
         </Card>
       ) : null}
-      <Button title="احفظ" onPress={save} loading={busy} />
+      <Field label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline maxLength={1000} />
+      <Button title={initial ? 'احفظ التعديلات' : 'احفظ'} onPress={save} loading={busy} />
     </Screen>
   );
 }

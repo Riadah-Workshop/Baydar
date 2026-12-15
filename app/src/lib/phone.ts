@@ -47,3 +47,16 @@ export function formatPhone(e164: string | null | undefined): string {
   // Left-to-right isolate so "+963…" keeps its order inside Arabic text.
   return '\u2066+' + e164 + '\u2069';
 }
+
+/**
+ * Reads a number typed on any keyboard: Arabic or Persian digits, the Arabic decimal sign «٫»,
+ * the Arabic thousands sign «٬», spaces, and a comma used either as a decimal sign («7,8») or
+ * between thousands («250,000»). Returns null when it is not a number.
+ */
+export function parseNumber(input: string): number | null {
+  let s = toLatinDigits(input).trim().replace(/[\s٬ ]/g, '').replace(/[٫،]/g, '.');
+  if (s.includes(',')) s = !s.includes('.') && /^-?\d+,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const v = parseFloat(s);
+  return Number.isFinite(v) ? v : null;
+}

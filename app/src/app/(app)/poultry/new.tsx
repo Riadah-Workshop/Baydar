@@ -1,32 +1,44 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { Banner, Button, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { PlacePicker } from '../../../components/PlacePicker';
 import { LAYER_BREEDS, SYSTEM_LABEL, VENT_LABEL } from '../../../content/poultry';
-import { api, type PoultryPurpose, type PoultrySystem, type Ventilation } from '../../../lib/api';
+import { api, type PoultryHouse, type PoultryPurpose, type PoultrySystem, type Ventilation } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { toLatinDigits } from '../../../lib/phone';
-import { errorText } from '../../../lib/useLoad';
+import { parseNumber, toLatinDigits } from '../../../lib/phone';
+import { errorText, useLoad } from '../../../lib/useLoad';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
 const int = (s: string) => { const v = parseInt(toLatinDigits(s), 10); return Number.isFinite(v) ? v : null; };
-const num = (s: string) => { const v = parseFloat(toLatinDigits(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = parseNumber;
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function NewHouse() {
+const weeksSince = (date: string) => Math.max(0, Math.round((Date.now() - Date.parse(date)) / (7 * 864e5)));
+
+/** New poultry house, or `?id=` to edit one. */
+export default function HouseFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data, loading } = useLoad(async () => (id ? api.getHouse(id) : null), [id]);
+  if (id && loading && !data) return <Screen><Loading /></Screen>;
+  if (id && !data) return <Screen><Banner tone="bad" text="العنبر غير موجود." /></Screen>;
+  return <HouseForm initial={data ?? undefined} />;
+}
+
+function HouseForm({ initial }: { initial?: PoultryHouse }) {
   const { profile } = useAuth();
-  const [name, setName] = useState('');
-  const [purpose, setPurpose] = useState<PoultryPurpose>('layers');
-  const [system, setSystem] = useState<PoultrySystem>('cage');
-  const [vent, setVent] = useState<Ventilation>('natural');
-  const [breed, setBreed] = useState(LAYER_BREEDS[0]);
-  const [birds, setBirds] = useState('');
-  const [age, setAge] = useState('17');
-  const [weeksAgo, setWeeksAgo] = useState('0');
-  const [len, setLen] = useState('');
-  const [wid, setWid] = useState('');
-  const [gov, setGov] = useState(profile?.governorate ?? '');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [purpose, setPurpose] = useState<PoultryPurpose>(initial?.purpose ?? 'layers');
+  const [system, setSystem] = useState<PoultrySystem>(initial?.system ?? 'cage');
+  const [vent, setVent] = useState<Ventilation>(initial?.ventilation ?? 'natural');
+  const [breed, setBreed] = useState(initial ? initial.breed ?? '' : LAYER_BREEDS[0]);
+  const [birds, setBirds] = useState(initial ? String(initial.birds_placed) : '');
+  const [age, setAge] = useState(String(initial?.age_at_placement_weeks ?? 17));
+  const startWeeks = initial ? String(weeksSince(initial.placed_on)) : '0';
+  const [weeksAgo, setWeeksAgo] = useState(startWeeks);
+  const [len, setLen] = useState(initial?.length_m != null ? String(initial.length_m) : '');
+  const [wid, setWid] = useState(initial?.width_m != null ? String(initial.width_m) : '');
+  const [gov, setGov] = useState(initial ? initial.governorate ?? '' : profile?.governorate ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,11 +52,15 @@ export default function NewHouse() {
     setBusy(true);
     try {
       const placed = new Date(Date.now() - ago * 7 * 864e5).toISOString().slice(0, 10);
-      const h = await api.createHouse({
+      const fields = {
         name: name.trim(), purpose, system, ventilation: vent, breed: breed.trim() || null, birds_placed: b,
-        placed_on: ago ? placed : today(), age_at_placement_weeks: a, length_m: len ? num(len) : null, width_m: wid ? num(wid) : null,
-        governorate: gov || null, notes: null,
-      });
+        // keep the exact placement date unless the weeks were changed
+        placed_on: initial && weeksAgo === startWeeks ? initial.placed_on : ago ? placed : today(),
+        age_at_placement_weeks: a, length_m: len ? num(len) : null, width_m: wid ? num(wid) : null,
+        governorate: gov || null, notes: initial?.notes ?? null,
+      };
+      if (initial) { await api.updateHouse(initial.id, fields); router.back(); return; }
+      const h = await api.createHouse(fields);
       router.replace(`/poultry/${h.id}`);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -52,7 +68,7 @@ export default function NewHouse() {
   return (
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
-      <H1>عنبر جديد</H1>
+      <H1>{initial ? `تعديل ${initial.name}` : 'عنبر جديد'}</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <Field label="اسم العنبر" value={name} onChangeText={setName} maxLength={60} />
       <H2>نوع الإنتاج</H2>
@@ -77,7 +93,7 @@ export default function NewHouse() {
       </View>
       <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null} regionTitle="المكان (للطقس)" onRegion={setGov} />
       <P small muted>بيانات عنبرك لا يراها إلا أنت (والإدارة عند الدعم الفني).</P>
-      <Button title="احفظ العنبر" onPress={save} loading={busy} />
+      <Button title={initial ? 'احفظ التعديلات' : 'احفظ العنبر'} onPress={save} loading={busy} />
     </Screen>
   );
 }

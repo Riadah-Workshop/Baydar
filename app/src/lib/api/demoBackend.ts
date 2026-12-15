@@ -450,6 +450,13 @@ export function createDemoBackend(): Backend {
       const l = d.lands.find((x) => x.id === id);
       return l && (l.owner_id === p.id || proSeesLand(d, p, id) || isAdmin(p)) ? l : null;
     },
+    async updateLand(id, patch) {
+      const { d, p } = await me();
+      const l = d.lands.find((x) => x.id === id && x.owner_id === p.id);
+      if (!l) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (patch.soil_ph != null && (patch.soil_ph < 3 || patch.soil_ph > 11)) throw new AppError('درجة الحموضة بين 3 و11.', 'invalid');
+      Object.assign(l, patch); await save(); return l;
+    },
     async createLand(input) {
       const { d, p } = await me();
       const l: Land = { ...input, id: uuid(), owner_id: p.id, created_at: now() };
@@ -501,6 +508,13 @@ export function createDemoBackend(): Backend {
       const a: Animal = { ...input, id: uuid(), owner_id: p.id, isolated: false, created_at: now() };
       d.animals.unshift(a); await save(); return a;
     },
+    async updateAnimal(id, patch) {
+      const { d, p } = await me();
+      const a = d.animals.find((x) => x.id === id && x.owner_id === p.id);
+      if (!a) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (patch.tag && d.animals.some((x) => x.owner_id === p.id && x.id !== id && x.tag === patch.tag)) throw new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
+      Object.assign(a, patch); await save(); return a;
+    },
     async setAnimalIsolated(id, isolated) {
       const { d, p } = await me();
       const a = d.animals.find((x) => x.id === id && x.owner_id === p.id);
@@ -513,6 +527,17 @@ export function createDemoBackend(): Backend {
       const a = d.animals.find((x) => x.id === animalId);
       if (!a || !(a.owner_id === p.id || proSeesAnimal(d, p, animalId) || isAdmin(p))) return [];
       return d.events.filter((e) => e.animal_id === animalId).sort((x, y) => y.created_at.localeCompare(x.created_at));
+    },
+    async updateAnimalEvent(id, patch) {
+      const { d, p } = await me();
+      const e = d.events.find((x) => x.id === id && x.created_by === p.id);
+      if (!e) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      Object.assign(e, patch); await save(); return e;
+    },
+    async deleteAnimalEvent(id) {
+      const { d, p } = await me();
+      if (!d.events.some((x) => x.id === id && x.created_by === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.events = d.events.filter((x) => x.id !== id); await save();
     },
     async addAnimalEvent(input) {
       const { d, p } = await me();
@@ -624,6 +649,12 @@ export function createDemoBackend(): Backend {
         .filter((e) => !filter.targetId || e.land_id === filter.targetId || e.house_id === filter.targetId || e.animal_id === filter.targetId)
         .sort((a, b) => (a.occurred_on === b.occurred_on ? b.created_at.localeCompare(a.created_at) : b.occurred_on.localeCompare(a.occurred_on)));
     },
+    async updateMoney(id, patch) {
+      const { d, p } = await me();
+      const e = d.money.find((x) => x.id === id && x.owner_id === p.id);
+      if (!e) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      Object.assign(e, patch); await save(); return e;
+    },
     async addMoney(input) {
       const { d, p } = await me();
       if (!(input.amount > 0)) throw new AppError('اكتب المبلغ.', 'invalid');
@@ -643,6 +674,12 @@ export function createDemoBackend(): Backend {
       const { d, p } = await me();
       const h = d.houses.find((x) => x.id === id);
       return h && (h.owner_id === p.id || isAdmin(p)) ? h : null;
+    },
+    async updateHouse(id, patch) {
+      const { d, p } = await me();
+      const h = d.houses.find((x) => x.id === id && x.owner_id === p.id);
+      if (!h) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      Object.assign(h, patch); await save(); return h;
     },
     async createHouse(input) {
       const { d, p } = await me();

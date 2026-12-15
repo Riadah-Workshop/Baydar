@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem } from '../../../../components/WeatherCard';
 import { Banner, Button, Card, Confidence, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
@@ -15,6 +15,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString('ar');
 export default function BatchDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, loading, error, reload } = useLoad(() => api.getHatchBatch(id!), [id]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload])); // back from editing
   const [infertile, setInfertile] = useState('');
   const [hatched, setHatched] = useState('');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
@@ -39,6 +40,7 @@ export default function BatchDetail() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>{b.name}</H1>
+      <Button title="✎ تعديل الدفعة" variant="secondary" onPress={() => router.push({ pathname: '/poultry/batch/new', params: { id: b.id } })} />
       <P small muted>{fmt(b.eggs_set)} بيضة · وُضعت {b.set_on} · {b.status === 'done' ? 'انتهت' : `اليوم ${day} من 21`}</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 

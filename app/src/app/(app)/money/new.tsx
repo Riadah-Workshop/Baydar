@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
-import { api, type Currency, type MoneyKind, type MoneyScope, type MoneyUnit } from '../../../lib/api';
+import { Banner, Button, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
+import { api, type Currency, type MoneyEntry, type MoneyKind, type MoneyScope, type MoneyUnit } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { CATEGORY_LABEL, SCOPE_LABEL, currenciesFor, UNIT_LABEL, categoriesFor, fmtMoney } from '../../../lib/money';
-import { toLatinDigits } from '../../../lib/phone';
+import { parseNumber, toLatinDigits } from '../../../lib/phone';
 import { currencyOf } from '../../../content/places';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
-const num = (s: string) => { const v = parseFloat(toLatinDigits(s).replace(/[,٬\s]/g, '').replace('٫', '.')); return Number.isFinite(v) ? v : null; };
+const num = parseNumber;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const SUGGESTED_UNITS: Record<string, MoneyUnit[]> = {
   seed: ['kg', 'bag'], fertilizer: ['bag', 'kg', 'ton'], feed: ['kg', 'ton', 'bag'], labour: ['day', 'hour', 'head'], fuel: ['litre'],
@@ -18,26 +18,36 @@ const SUGGESTED_UNITS: Record<string, MoneyUnit[]> = {
   chicks: ['head'], animal_sale: ['head', 'kg'], bird_sale: ['head', 'kg'], irrigation: ['litre', 'hour'],
 };
 
-export default function NewMoney() {
+/** New cost or sale, or `?id=` to edit one. */
+export default function MoneyFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data, loading } = useLoad(async () => (id ? (await api.listMoney()).find((e) => e.id === id) ?? null : null), [id]);
+  if (id && loading && !data) return <Screen><Loading /></Screen>;
+  if (id && !data) return <Screen><Banner tone="bad" text="السطر غير موجود." /></Screen>;
+  return <MoneyForm initial={data ?? undefined} />;
+}
+
+function MoneyForm({ initial }: { initial?: MoneyEntry }) {
   const { profile } = useAuth();
   const params = useLocalSearchParams<{ kind?: MoneyKind; scope?: MoneyScope; target?: string }>();
   const scopes: MoneyScope[] = [
     ...(profile?.farms ? (['land'] as const) : []), ...(profile?.raises_livestock ? (['herd'] as const) : []),
     ...(profile?.keeps_poultry ? (['poultry'] as const) : []), 'farm',
   ];
-  const [kind, setKind] = useState<MoneyKind>(params.kind === 'income' ? 'income' : 'cost');
-  const [scope, setScope] = useState<MoneyScope>(params.scope && scopes.includes(params.scope) ? params.scope : scopes[0]);
-  const [target, setTarget] = useState<string | null>(typeof params.target === 'string' ? params.target : null);
-  const [category, setCategory] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
+  if (initial && !scopes.includes(initial.scope)) scopes.push(initial.scope);
+  const [kind, setKind] = useState<MoneyKind>(initial?.kind ?? (params.kind === 'income' ? 'income' : 'cost'));
+  const [scope, setScope] = useState<MoneyScope>(initial?.scope ?? (params.scope && scopes.includes(params.scope) ? params.scope : scopes[0]));
+  const [target, setTarget] = useState<string | null>(initial ? initial.land_id ?? initial.house_id : typeof params.target === 'string' ? params.target : null);
+  const [category, setCategory] = useState<string | null>(initial?.category ?? null);
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
   const own = currencyOf(profile?.country);
-  const [currency, setCurrency] = useState<Currency>(own);
-  const [moreCurrencies, setMoreCurrencies] = useState(false);
-  const [qty, setQty] = useState('');
-  const [unit, setUnit] = useState<MoneyUnit | null>(null);
-  const [when, setWhen] = useState<'today' | 'yesterday' | 'other'>('today');
-  const [date, setDate] = useState(iso(new Date()));
-  const [note, setNote] = useState('');
+  const [currency, setCurrency] = useState<Currency>(initial?.currency ?? own);
+  const [moreCurrencies, setMoreCurrencies] = useState(!!initial && initial.currency !== own && initial.currency !== 'USD');
+  const [qty, setQty] = useState(initial?.quantity != null ? String(initial.quantity) : '');
+  const [unit, setUnit] = useState<MoneyUnit | null>(initial?.unit ?? null);
+  const [when, setWhen] = useState<'today' | 'yesterday' | 'other'>(initial ? 'other' : 'today');
+  const [date, setDate] = useState(initial?.occurred_on ?? iso(new Date()));
+  const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -65,11 +75,14 @@ export default function NewMoney() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) { setError('اكتب التاريخ هكذا: 2026-12-14'); return; }
     setBusy(true);
     try {
-      await api.addMoney({
+      const fields = {
         kind, amount: a, currency, category, scope,
-        land_id: scope === 'land' ? target : null, house_id: scope === 'poultry' ? target : null, animal_id: null,
+        land_id: scope === 'land' ? target : null, house_id: scope === 'poultry' ? target : null,
+        animal_id: scope === 'herd' && initial?.scope === 'herd' ? initial.animal_id : null,
         quantity: q, unit: q ? unit : null, occurred_on: day, note: note.trim() || null,
-      });
+      };
+      if (initial) await api.updateMoney(initial.id, fields);
+      else await api.addMoney(fields);
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -79,7 +92,7 @@ export default function NewMoney() {
   return (
     <Screen size="form">
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
-      <H1>{kind === 'cost' ? 'مصروف جديد' : 'بيع جديد'}</H1>
+      <H1>{initial ? (kind === 'cost' ? 'تعديل مصروف' : 'تعديل بيع') : kind === 'cost' ? 'مصروف جديد' : 'بيع جديد'}</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <View style={wrap}>
         <Chip label="مصروف" selected={kind === 'cost'} onPress={() => pickKind('cost')} />
@@ -122,7 +135,7 @@ export default function NewMoney() {
 
       <Field label="ملاحظة (اختياري)" value={note} onChangeText={setNote} maxLength={300} placeholder={kind === 'cost' ? 'مثال: سماد يوريا من التعاونية' : 'مثال: بيع للتاجر أبو أحمد'} />
       <P small muted>لا يرى هذه الأرقام أحد غيرك.</P>
-      <Button title="احفظ" onPress={save} loading={busy} />
+      <Button title={initial ? 'احفظ التعديلات' : 'احفظ'} onPress={save} loading={busy} />
     </Screen>
   );
 }

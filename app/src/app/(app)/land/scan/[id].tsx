@@ -10,7 +10,7 @@ import { api, type LandPoint } from '../../../../lib/api';
 import { confirmAsync } from '../../../../lib/confirm';
 import { area, rectangle } from '../../../../lib/geo';
 import { KIND_LABEL, SPOT_LABELS, loadLandModel } from '../../../../lib/landModel';
-import { toLatinDigits } from '../../../../lib/phone';
+import { parseNumber } from '../../../../lib/phone';
 import { colors } from '../../../../lib/theme';
 import { errorText, useLoad } from '../../../../lib/useLoad';
 
@@ -67,7 +67,7 @@ export default function ScanLand() {
   };
 
   const drawRect = async () => {
-    const L = parseFloat(toLatinDigits(len).replace(',', '.')), W = parseFloat(toLatinDigits(wid).replace(',', '.'));
+    const L = parseNumber(len) ?? NaN, W = parseNumber(wid) ?? NaN;
     if (!(L > 1 && L < 5000 && W > 1 && W < 5000)) { setMsg({ t: 'اكتب الطول والعرض بالمتر.', ok: false }); return; }
     setBusy('rect'); setMsg(null);
     try {

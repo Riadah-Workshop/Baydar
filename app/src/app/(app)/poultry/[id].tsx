@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem, WeatherCard } from '../../../components/WeatherCard';
 import { Banner, Button, Card, Columns, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
@@ -10,12 +10,12 @@ import { LAYER_VACCINES, SYSTEM_LABEL, VENT_LABEL, ageWeeks, designHouse, houseA
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
-import { toLatinDigits } from '../../../lib/phone';
+import { parseNumber, toLatinDigits } from '../../../lib/phone';
 import { colors } from '../../../lib/theme';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
 const int = (s: string) => { const v = parseInt(toLatinDigits(s), 10); return Number.isFinite(v) ? v : null; };
-const num = (s: string) => { const v = parseFloat(toLatinDigits(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = parseNumber;
 const today = () => {
   const d = new Date(), p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -38,6 +38,7 @@ export default function HouseDetail() {
     const h = await api.getHouse(id!);
     return h ? { h, logs: await api.listPoultryLogs(h.id, 120) } : null;
   }, [id]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload])); // back from editing
   const [eggs, setEggs] = useState('');
   const [broken, setBroken] = useState('');
   const [deaths, setDeaths] = useState('');
@@ -82,6 +83,7 @@ export default function HouseDetail() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>{h.name}</H1>
+      <Button title="✎ تعديل العنبر" variant="secondary" onPress={() => router.push({ pathname: '/poultry/new', params: { id: h.id } })} />
       <P small muted>{h.purpose === 'breeders' ? 'أمهات' : 'بياض'} · {h.breed ?? 'سلالة غير محددة'} · {SYSTEM_LABEL[h.system]} · تهوية {VENT_LABEL[h.ventilation]}</P>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 
