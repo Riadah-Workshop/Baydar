@@ -40,6 +40,8 @@ export default function AppTabs() {
       <Tabs.Screen name="diagnose" options={{ title: 'صوّر المشكلة', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="camera" color={String(color)} /> }} />
       <Tabs.Screen name="ask" options={{ title: 'اسأل بيدر', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="mic" color={String(color)} /> }} />
       <Tabs.Screen name="admin" options={{ title: 'الإدارة', href: isAdmin ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="admin" color={String(color)} /> }} />
+      <Tabs.Screen name="guide" options={{ title: 'الدليل', href: null }} />
+      <Tabs.Screen name="a/[id]" options={{ href: null }} />
       <Tabs.Screen name="account" options={{ title: 'حسابي', tabBarIcon: ({ color }) => <TabIcon name="account" color={String(color)} /> }} />
     </Tabs>
   );

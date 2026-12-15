@@ -117,6 +117,15 @@
           "resizeMode": "contain",
           "backgroundColor": "#F6F4EC"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "يستخدم بيدر الكاميرا لتصوير النبتة أو الحيوان أو الطير المريض لتشخيصه، ولتصوير نقاط أرضك في مخطط الأرض. ويستخدمها أيضاً لقراءة رمز QR على وسم الحيوان.",
+          "microphonePermission": "يستخدم بيدر الميكروفون عندما تضغط زر «اسأل بيدر» لتقول سؤالك بصوتك، ولا يسجّل شيئاً في غير ذلك.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
       ]
     ],
     "scheme": "baydar",

@@ -2,6 +2,10 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
+import { QrCode } from '../../../components/QrCode';
+import { animalLink } from '../../../lib/animalLink';
+import { idMethodName } from '../../../content/animalGuide';
+import { breedInfo } from '../../../content/breeds';
 import { Badge, Banner, Button, Card, Chip, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MONTHS, seasonIndex } from '../../../content/crops';
 import { HOLSTEIN, VACCINES, ageLabel, expectedMilk, isHolstein, milkAdvice, speciesInfo } from '../../../content/livestock';
@@ -108,6 +112,20 @@ export default function AnimalDetail() {
         <P>العمر: {ageLabel(a.age_estimate_months)}{a.head_count > 1 ? ` · ${a.head_count} رأس` : ''}</P>
         {info.gestationDays ? <P small muted>مدة الحمل نحو {info.gestationDays} يوماً</P> : null}
         {info.incubationDays ? <P small muted>مدة التفريخ {info.incubationDays} يوماً</P> : null}
+        {breedInfo(a.species, a.breed) ? <P small muted>السلالة: {breedInfo(a.species, a.breed)!.purpose} · {breedInfo(a.species, a.breed)!.note}</P> : null}
+        <Button title="📘 دليل التربية: التغذية الرخيصة والوقاية والإنتاج" variant="ghost" onPress={() => router.push({ pathname: '/guide/animals', params: { species: a.species } })} />
+      </Card>
+      <Card>
+        <Row>
+          <QrCode value={animalLink(a.id)} size={104} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <H2>الوسم</H2>
+            <P small>{idMethodName(a.id_method ?? 'ear_tag')}{a.tag_color ? ` · ${a.tag_color}` : ''}</P>
+            {a.eid ? <P small>الرقم الإلكتروني: {a.eid}</P> : null}
+            <P small muted>اطبع هذا الرمز والصقه على القلادة أو بطاقة الحظيرة: مسحه بالكاميرا يفتح هذا السجل.</P>
+          </View>
+        </Row>
+        <Button title="🖨 اطبع ملصق هذا الحيوان" variant="secondary" onPress={() => router.push({ pathname: '/herd/labels', params: { ids: a.id } })} />
       </Card>
 
       {dairy ? (
