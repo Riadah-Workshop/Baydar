@@ -73,6 +73,26 @@
    مفتاح `anon` عام بطبيعته ولا خطر من وجوده في التطبيق، لأن الحماية كلها في قاعدة البيانات. **لا تضع أبداً** مفتاح `service_role` في التطبيق.
 7. أعد تشغيل `npx expo start`. لن تظهر كلمة «نسخة تجريبية» بعد الآن.
 
+### تطبيق الهاتف (أندرويد وآيفون)
+
+يُبنى التطبيق على خوادم Expo (EAS)، فلا تحتاج حاسوباً خاصاً ولا Android Studio ولا Xcode.
+
+**مرة واحدة:**
+1. أنشئ حساباً مجانياً في **expo.dev**.
+2. **Account settings → Access tokens → Create token**، وسمّه `github`، وانسخه.
+3. في GitHub: **Settings → Secrets and variables → Actions → New repository secret** باسم `EXPO_TOKEN`.
+
+**نسخة تجريبية لأندرويد (ملف APK تثبّته مباشرة):**
+- **Actions → Build phone app → Run workflow**، واختر `android` و`preview`.
+- أول مرة ينشئ مشروع «baydar» في حسابك ومفتاح توقيع أندرويد يحفظه Expo لك.
+- بعد 15 إلى 25 دقيقة: **expo.dev → baydar → Builds**، ثم افتح البناء وامسح رمز QR بالهاتف أو أرسل الرابط للمزارعين. يطلب الهاتف السماح بتثبيت تطبيقات من خارج المتجر.
+
+**للمتاجر:**
+- **Google Play:** حساب مطوّر (25 دولاراً مرة واحدة)، ثم ابنِ `android` و`production` (ملف AAB) وارفعه في Play Console.
+- **App Store:** حساب Apple Developer (99 دولاراً سنوياً). أول بناء لآيفون يحتاج ربط حساب Apple مرة واحدة من حاسوب: `cd app && npx eas-cli@latest credentials`. بعدها تعمل بناءات `ios` من GitHub.
+
+**تنبيهات الصقيع على أندرويد** تحتاج ربط Firebase مرة واحدة (مجاني): أنشئ مشروعاً في console.firebase.google.com، وأضف تطبيق أندرويد باسم الحزمة `tech.baydar.app`، ثم ارفع مفتاح «FCM V1» في **expo.dev → baydar → Credentials → Android**. التذكيرات تعمل دون ذلك لأنها على الهاتف نفسه.
+
 ### تحديث قاعدة البيانات والبرامج
 
 بعد إضافة سرّ واحد مرة واحدة، يحدّث GitHub قاعدة البيانات وبرامج الخادم عندما تشغّله أنت بيدك (الملف `.github/workflows/deploy-db.yml`). لا يعمل وحده عند الدمج في `main`، لأنه يغيّر قاعدة البيانات الحية:
