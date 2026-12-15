@@ -75,20 +75,19 @@
 
 ### تحديث قاعدة البيانات والبرامج
 
-بعد إضافة سرّين مرة واحدة، يحدّث GitHub قاعدة البيانات وبرامج الخادم عندما تشغّله أنت بيدك (الملف `.github/workflows/deploy-db.yml`). لا يعمل وحده عند الدمج في `main`، لأنه يغيّر قاعدة البيانات الحية:
+بعد إضافة سرّ واحد مرة واحدة، يحدّث GitHub قاعدة البيانات وبرامج الخادم عندما تشغّله أنت بيدك (الملف `.github/workflows/deploy-db.yml`). لا يعمل وحده عند الدمج في `main`، لأنه يغيّر قاعدة البيانات الحية:
 
 - ملفات `supabase/migrations` الجديدة تُطبَّق بالترتيب، كل ملف في معاملة واحدة: إن فشل ملف لا يتغير شيء ويتوقف التحديث بعلامة حمراء.
 - الملفات التي شغّلتها بيدك سابقاً يتعرّف عليها ولا يعيد تشغيلها.
 - برامج `send-otp` و`frost-alerts` و`diagnose` و`ask` تُنشر.
 
-السرّان في **GitHub → Settings → Secrets and variables → Actions → New repository secret**:
+السرّ في **GitHub → Settings → Secrets and variables → Actions → New repository secret**:
 
 | الاسم | من أين |
 | --- | --- |
-| `SUPABASE_DB_URL` | Supabase → زر **Connect** → **Session pooler** → انسخ الرابط، وضع كلمة سر قاعدة البيانات مكان `[YOUR-PASSWORD]` |
 | `SUPABASE_ACCESS_TOKEN` | supabase.com/dashboard/account/tokens → **Generate new token** |
 
-نسيت كلمة سر قاعدة البيانات؟ **Project Settings → Database → Reset database password**. إن كان فيها رموز مثل `@` أو `#` فاختر كلمة من حروف وأرقام فقط، لأنها توضع داخل رابط.
+يصل التحديث إلى قاعدة البيانات عبر واجهة Supabase بهذا الرمز، فلا يحتاج كلمة سر قاعدة البيانات، ويستخدم الرمز نفسه لنشر البرامج. (إن لم يوجد الرمز، يستخدم `SUPABASE_DB_URL`: رابط **Session pooler** بكلمة سر من حروف وأرقام فقط.)
 
 للتشغيل: **Actions → Update database → Run workflow**، ثم وافق على التشغيل حين يطلب GitHub الموافقة.
 
