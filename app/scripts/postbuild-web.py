@@ -27,6 +27,15 @@ meta = [
     f'<meta property="og:description" content="{desc}" />',
     '<meta name="theme-color" content="#1F4D3A" />',
 ]
+if not trial:
+    # Add to home screen (iPhone and Android): opens full screen like an app.
+    meta += [
+        '<link rel="manifest" href="/manifest.json" />',
+        '<link rel="apple-touch-icon" href="/icon-180.png" />',
+        '<meta name="apple-mobile-web-app-capable" content="yes" />',
+        '<meta name="mobile-web-app-capable" content="yes" />',
+        '<meta name="apple-mobile-web-app-title" content="بيدر" />',
+    ]
 if trial:
     meta.append('<meta name="claude:search" content="نسخة تجريبية من منصة بيدر بالعربية للمزارعين ومربي المواشي وأصحاب المداجن. '
                 'صفحة رئيسية للزوار، ثم حسابات تجريبية لرؤية التوصيات والطقس ومجسم الأرض ثلاثي الأبعاد والقطيع والعنابر. '

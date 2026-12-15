@@ -73,6 +73,40 @@
    مفتاح `anon` عام بطبيعته ولا خطر من وجوده في التطبيق، لأن الحماية كلها في قاعدة البيانات. **لا تضع أبداً** مفتاح `service_role` في التطبيق.
 7. أعد تشغيل `npx expo start`. لن تظهر كلمة «نسخة تجريبية» بعد الآن.
 
+### تطبيق الهاتف
+
+**أندرويد: يبنيه GitHub نفسه، دون أي حساب إضافي.**
+
+مرة واحدة: أنشئ سرّاً في **GitHub → Settings → Secrets and variables → Actions → New repository secret** باسم `ANDROID_SIGNING_PASSWORD`، قيمته كلمة سر طويلة (20 حرفاً ورقماً على الأقل). احفظها في مكان آمن ولا تغيّرها أبداً: بها يُوقَّع كل إصدار، والهواتف لا تقبل تحديثاً موقّعاً بمفتاح آخر.
+
+للبناء: **Actions → Build Android app → Run workflow**. بعد نحو 20 دقيقة:
+- أول تشغيل ينشئ مفتاح التوقيع، ويحفظه مشفّراً بكلمة السر في `app/android-signing/`.
+- ينشر إصداراً في **Releases** فيه `baydar.apk` (للتثبيت المباشر) و`baydar.aab` (لمتجر Google Play لاحقاً).
+- رابط التحميل الدائم لأحدث إصدار: `https://github.com/Riadah-Workshop/Baydar/releases/latest/download/baydar.apk`، وهو على زر «حمّل تطبيق أندرويد» في الموقع.
+
+عند التثبيت يطلب الهاتف السماح بتثبيت التطبيقات من هذا المصدر (المتصفح أو مدير الملفات). Google Play لاحقاً يحتاج حساب مطوّر (25 دولاراً مرة واحدة)، ويُرفع فيه ملف `baydar.aab`.
+
+**آيفون: يبنيه GitHub على أجهزة Mac، ويرسله إلى App Store Connect (TestFlight)** بمفتاح App Store Connect، دون أي حساب آخر.
+
+مرة واحدة:
+1. **developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +** ← App IDs ← App، والمعرّف `tech.baydar.app`، وفعّل **Push Notifications**.
+2. **appstoreconnect.apple.com → Apps → + New App**: iOS، الاسم «بيدر» (أو «بيدر - Baydar» إن كان محجوزاً)، اللغة العربية، المعرّف `tech.baydar.app`، و SKU مثل `baydar`.
+3. مفتاح **App Store Connect API** بصلاحية **Admin** (Users and Access → Integrations).
+4. أربعة أسرار في GitHub:
+
+| الاسم | القيمة |
+| --- | --- |
+| `APPLE_API_KEY_P8` | النص الكامل لملف `.p8`، مع سطري BEGIN وEND |
+| `APPLE_API_KEY_ID` | معرّف المفتاح (Key ID) |
+| `APPLE_API_ISSUER_ID` | Issuer ID |
+| `APPLE_TEAM_ID` | Team ID من developer.apple.com → Membership |
+
+للبناء: **Actions → Build iPhone app → Run workflow** (30 إلى 40 دقيقة). بعد أن تعالجه Apple يظهر في **TestFlight**: ثبّت تطبيق TestFlight على الآيفون وجرّبه، وأضف مختبرين حتى 10,000 برابط عام. النشر في App Store بعد مراجعة Apple، من App Store Connect.
+
+حتى ذلك الحين يعمل الموقع على الآيفون كتطبيق: افتح baydar.tech في Safari، ثم **مشاركة ← إضافة إلى الشاشة الرئيسية**.
+
+**التنبيهات:** التذكيرات (اللقاحات، والفقاسة، وتسجيل الإنتاج، ومهام الأرض…) تُجدول على الهاتف نفسه وتعمل دون أي حساب. تنبيه الصقيع المرسل من الخادم إلى الهواتف يحتاج خدمة إرسال (Expo أو Firebase)، فهو متوقف في تطبيق أندرويد حتى نضيفها.
+
 ### تحديث قاعدة البيانات والبرامج
 
 بعد إضافة سرّ واحد مرة واحدة، يحدّث GitHub قاعدة البيانات وبرامج الخادم عندما تشغّله أنت بيدك (الملف `.github/workflows/deploy-db.yml`). لا يعمل وحده عند الدمج في `main`، لأنه يغيّر قاعدة البيانات الحية:
