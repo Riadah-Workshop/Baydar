@@ -88,7 +88,8 @@ jobs:
         if: steps.check.outputs.ok == 'true'
         run: |
           # The CLI comes from npm (its version lookup on GitHub's API can hit the rate limit).
-          npm install --no-save --no-audit --no-fund supabase@latest >/dev/null
+          # Pinned to version 2: version 3 rejects this project's supabase/config.toml.
+          npm install --no-save --no-audit --no-fund supabase@^2 >/dev/null
           SB=./node_modules/.bin/supabase
           $SB --version
           $SB functions deploy send-otp --no-verify-jwt --project-ref "$PROJECT_REF"
