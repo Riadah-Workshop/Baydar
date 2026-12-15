@@ -1,7 +1,7 @@
 // Public homepage of the website, for visitors who are not signed in.
 import { router } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View, Linking } from 'react-native';
 import { DEMO_CODE, DEMO_PASSWORD } from '../lib/api/demoBackend';
 import { api } from '../lib/api';
 import type { ElevationGrid } from '../lib/elevation';
@@ -17,6 +17,9 @@ import { PLACES, countryOf, flagOf } from '../content/places';
 import { CURRENCIES } from '../lib/money';
 import { useSiteCountry } from '../lib/siteCountry';
 import type { Currency } from '../lib/api/types';
+
+/** The latest Android app, built and published by GitHub (Actions → Build Android app). */
+const ANDROID_APK = 'https://github.com/Riadah-Workshop/Baydar/releases/latest/download/baydar.apk';
 
 // A season's example profit in each currency (illustration only), for the "your own currency" card.
 const SAMPLE: Partial<Record<Currency, [number, number]>> = {
@@ -140,7 +143,7 @@ export function Landing() {
                 <Btn title="لدي حساب" onPress={login} tone="light" />
               </View>
             </Reveal>
-            <Text style={{ color: '#B9D6C3', fontSize: 13.5 }}>يعمل من المتصفح على الحاسوب والهاتف، وتطبيق الآيفون قريباً.</Text>
+            <Text style={{ color: '#B9D6C3', fontSize: 13.5 }}>يعمل من المتصفح على الحاسوب والهاتف، وتطبيق أندرويد للتحميل.</Text>
           </View>
           <Reveal delay={200} distance={28}><View style={{ backgroundColor: '#F6F4EC', borderRadius: 22, padding: 12, gap: 6 }}>
             <Land3D poly={DEMO_POLY} grid={DEMO_GRID} trees={DEMO_TREES} stage="planted" width={heroArt - 24} height={Math.round((heroArt - 24) * 0.62)} />
@@ -275,10 +278,11 @@ export function Landing() {
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20, alignItems: wide ? 'center' : 'stretch' }}>
           <View style={{ flex: wide ? 1 : undefined, gap: 8 }}>
             <Text style={{ fontSize: wide ? 30 : 24, fontWeight: '800', color: colors.ink }}>جرّبه الآن من متصفحك</Text>
-            <Text style={{ fontSize: 16, color: colors.inkSoft, lineHeight: 26 }}>المنصة تعمل على الحاسوب والهاتف. تطبيق الآيفون قيد الإعداد للمتجر، ثم الأندرويد.</Text>
+            <Text style={{ fontSize: 16, color: colors.inkSoft, lineHeight: 26 }}>المنصة تعمل على الحاسوب والهاتف. على أندرويد حمّل التطبيق. على الآيفون افتح الموقع في Safari، ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»، فيعمل كتطبيق.</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
             <Btn title="إنشاء حساب مجاني" onPress={signup} tone="green" />
+            <Btn title="حمّل تطبيق أندرويد" onPress={() => Linking.openURL(ANDROID_APK)} tone="outline" />
             <Btn title="تسجيل الدخول" onPress={login} tone="outline" />
           </View>
         </View>
