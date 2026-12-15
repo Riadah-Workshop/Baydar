@@ -10,10 +10,11 @@
 #
 # 1. New files in supabase/migrations are applied in order (each in one transaction; files run by hand
 #    before are recognised and only recorded). 2. The server functions are deployed.
-# Needs repository secrets (Settings → Secrets and variables → Actions):
-#   SUPABASE_DB_URL        the "Session pooler" connection string, with the database password in it
-#   SUPABASE_ACCESS_TOKEN  a personal access token from supabase.com/dashboard/account/tokens (for functions)
-# Without them the workflow stops with a notice and changes nothing.
+# Needs one repository secret (Settings → Secrets and variables → Actions):
+#   SUPABASE_ACCESS_TOKEN  a personal access token from supabase.com/dashboard/account/tokens
+# It is used for the database (through the Supabase API, no database password needed) and for the functions.
+# SUPABASE_DB_URL (a "Session pooler" connection string) is used only when there is no token.
+# Without either, the workflow stops with a notice and changes nothing.
 name: Update database
 
 on:
@@ -33,20 +34,26 @@ jobs:
     # Waits for the reviewers set on this environment. The functions job runs only after this one.
     environment: production
     env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'snevachyfgeaonemsjau' }}
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check the secret is set
+      - name: Check a secret is set
         id: check
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::notice::Database not updated: add the SUPABASE_DB_URL secret (see README)."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "Database: through the Supabase API with the access token."
             echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$DATABASE_URL" ]; then
+            echo "Database: direct connection (SUPABASE_DB_URL)."
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Database not updated: add the SUPABASE_ACCESS_TOKEN secret (see README)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Install the Postgres client
-        if: steps.check.outputs.ok == 'true'
+        if: steps.check.outputs.ok == 'true' && env.SUPABASE_ACCESS_TOKEN == ''
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
       - name: What will change
         if: steps.check.outputs.ok == 'true'
