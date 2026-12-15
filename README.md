@@ -86,7 +86,24 @@
 
 عند التثبيت يطلب الهاتف السماح بتثبيت التطبيقات من هذا المصدر (المتصفح أو مدير الملفات). Google Play لاحقاً يحتاج حساب مطوّر (25 دولاراً مرة واحدة)، ويُرفع فيه ملف `baydar.aab`.
 
-**آيفون:** لا يمكن تثبيت تطبيق على الآيفون إلا عبر حساب Apple Developer (99 دولاراً سنوياً). حتى ذلك الحين يعمل الموقع على الآيفون كتطبيق: افتح baydar.tech في Safari، ثم **مشاركة ← إضافة إلى الشاشة الرئيسية**.
+**آيفون: يبنيه GitHub على أجهزة Mac، ويرسله إلى App Store Connect (TestFlight)** بمفتاح App Store Connect، دون أي حساب آخر.
+
+مرة واحدة:
+1. **developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +** ← App IDs ← App، والمعرّف `tech.baydar.app`، وفعّل **Push Notifications**.
+2. **appstoreconnect.apple.com → Apps → + New App**: iOS، الاسم «بيدر» (أو «بيدر - Baydar» إن كان محجوزاً)، اللغة العربية، المعرّف `tech.baydar.app`، و SKU مثل `baydar`.
+3. مفتاح **App Store Connect API** بصلاحية **Admin** (Users and Access → Integrations).
+4. أربعة أسرار في GitHub:
+
+| الاسم | القيمة |
+| --- | --- |
+| `APPLE_API_KEY_P8` | النص الكامل لملف `.p8`، مع سطري BEGIN وEND |
+| `APPLE_API_KEY_ID` | معرّف المفتاح (Key ID) |
+| `APPLE_API_ISSUER_ID` | Issuer ID |
+| `APPLE_TEAM_ID` | Team ID من developer.apple.com → Membership |
+
+للبناء: **Actions → Build iPhone app → Run workflow** (30 إلى 40 دقيقة). بعد أن تعالجه Apple يظهر في **TestFlight**: ثبّت تطبيق TestFlight على الآيفون وجرّبه، وأضف مختبرين حتى 10,000 برابط عام. النشر في App Store بعد مراجعة Apple، من App Store Connect.
+
+حتى ذلك الحين يعمل الموقع على الآيفون كتطبيق: افتح baydar.tech في Safari، ثم **مشاركة ← إضافة إلى الشاشة الرئيسية**.
 
 **التنبيهات:** التذكيرات (اللقاحات، والفقاسة، وتسجيل الإنتاج، ومهام الأرض…) تُجدول على الهاتف نفسه وتعمل دون أي حساب. تنبيه الصقيع المرسل من الخادم إلى الهواتف يحتاج خدمة إرسال (Expo أو Firebase)، فهو متوقف في تطبيق أندرويد حتى نضيفها.
 
