@@ -5,6 +5,8 @@ import { Banner, Button, Chip, Field, H1, H2, Loading, P, Screen } from '../../.
 import { ZONES } from '../../../content/governorates';
 import { regionZone } from '../../../content/places';
 import { PlacePicker } from '../../../components/PlacePicker';
+import { HowToBox } from '../../../components/HowToBox';
+import { HOW_EC, HOW_OM, HOW_PH, HOW_TEXTURE, OM_LEVELS, omLevel } from '../../../content/soilTests';
 import { CROPS } from '../../../content/crops';
 import { api, type Irrigation, type Land } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -92,13 +94,26 @@ function LandForm({ initial }: { initial?: Land }) {
       <View style={wrap}>{[1, 2, 3, 4, 5].map((z) => <Chip key={z} label={ZONES[z]} selected={zone === z} onPress={() => setZone(z)} />)}</View>
       <H2>تحليل التربة (اختياري لكنه يرفع دقة التوصية)</H2>
       <Field label="الحموضة pH" value={ph} onChangeText={setPh} keyboardType="decimal-pad" placeholder="مثال: 7.8" />
+      <HowToBox how={HOW_PH} />
       <Field label="الملوحة EC (dS/m)" value={ec} onChangeText={setEc} keyboardType="decimal-pad" placeholder="مثال: 2.1" />
-      <Field label="المادة العضوية %" value={om} onChangeText={setOm} keyboardType="decimal-pad" />
+      <HowToBox how={HOW_EC} />
+      <H2>المادة العضوية</H2>
+      <P small muted>اختر التقدير الأقرب، أو اكتب الرقم من نتيجة المختبر.</P>
+      <View style={wrap}>
+        {OM_LEVELS.map((l, i) => (
+          <Chip key={l.label} label={l.label} selected={omLevel(om ? num(om) : null) === i} onPress={() => setOm(String(l.value))} />
+        ))}
+      </View>
+      {omLevel(om ? num(om) : null) != null ? <P small muted>{OM_LEVELS[omLevel(om ? num(om) : null)!].hint}</P> : null}
+      <Field label="المادة العضوية % (من المختبر، اختياري)" value={om} onChangeText={setOm} keyboardType="decimal-pad" />
+      <HowToBox how={HOW_OM} />
+      <H2>نوع التربة</H2>
       <View style={wrap}>
         {([['clay', 'طينية'], ['loam', 'لومية'], ['sandy', 'رملية'], ['silty', 'سلتية']] as const).map(([k, t]) => (
           <Chip key={k} label={t} selected={texture === k} onPress={() => setTexture(texture === k ? null : k)} />
         ))}
       </View>
+      <HowToBox how={HOW_TEXTURE} />
       <H2>ماذا زرعت العام الماضي؟</H2>
       <View style={wrap}>
         {CROPS.filter((c) => c.kind === 'field').map((c) => (
