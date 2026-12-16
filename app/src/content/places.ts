@@ -25,3 +25,29 @@ export function regionPoint(country: string | null | undefined, name: string | n
   return r ? { lat: r.lat, lon: r.lon } : null;
 }
 export const regionZone = (country: string | null | undefined, name: string | null | undefined) => regionsOf(country).find((x) => x.name === name)?.zone;
+
+/**
+ * Climate of a governorate, for planting calendars. Rough classes from the Köppen map of the region:
+ *  med  = Mediterranean coast (mild rainy winter), cont = inland with frosty winters and hot summers,
+ *  hot  = hot desert with warm winters, high = highlands above about 1500 m, trop = hot humid lowlands.
+ */
+export type Climate = 'med' | 'cont' | 'hot' | 'high' | 'trop';
+const COUNTRY_CLIMATE: Record<string, Climate> = { SY: 'cont', IQ: 'hot', JO: 'cont', LB: 'med', PS: 'med', SA: 'hot', AE: 'hot', KW: 'hot', QA: 'hot', BH: 'hot', OM: 'hot', YE: 'hot', EG: 'hot' };
+const REGION_CLIMATE: Record<string, Record<string, Climate>> = {
+  SY: { 'اللاذقية': 'med', 'طرطوس': 'med' },
+  IQ: { 'نينوى': 'cont', 'أربيل': 'cont', 'السليمانية': 'cont', 'دهوك': 'cont', 'حلبجة': 'cont', 'كركوك': 'cont' },
+  JO: { 'العقبة': 'hot' },
+  LB: { 'البقاع': 'cont', 'بعلبك الهرمل': 'cont' },
+  PS: { 'أريحا والأغوار': 'hot' },
+  SA: { 'عسير': 'high', 'الباحة': 'high', 'جازان': 'trop', 'تبوك': 'cont', 'حائل': 'cont', 'الحدود الشمالية': 'cont', 'الجوف': 'cont' },
+  OM: { 'ظفار': 'trop' },
+  YE: Object.fromEntries([
+    ...['أمانة العاصمة', 'صنعاء', 'تعز', 'إب', 'ذمار', 'صعدة', 'حجة', 'عمران', 'المحويت', 'ريمة', 'البيضاء', 'الضالع'].map((n) => [n, 'high' as Climate]),
+    ...['عدن', 'الحديدة', 'لحج', 'أبين', 'سقطرى'].map((n) => [n, 'trop' as Climate]),
+  ]),
+  EG: { 'الإسكندرية': 'med', 'مطروح': 'med', 'شمال سيناء': 'med' },
+};
+export function climateOf(country: string | null | undefined, region: string | null | undefined): Climate {
+  const c = countryOf(country).code;
+  return (region && REGION_CLIMATE[c]?.[region]) || COUNTRY_CLIMATE[c] || 'cont';
+}

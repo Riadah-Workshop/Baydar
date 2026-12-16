@@ -1,13 +1,16 @@
 import type { Icon3DName } from '../components/Icon3D';
 import type { Species } from '../lib/api/types';
+import { BREEDS } from './breeds';
+
+const names = (s: Species) => BREEDS.filter((b) => b.species === s).map((b) => b.name);
 
 export const SPECIES: { id: Species; name: string; icon: Icon3DName; breeds: string[]; gestationDays?: number; incubationDays?: number }[] = [
-  { id: 'sheep', name: 'أغنام', icon: 'sheep', breeds: ['عواس'], gestationDays: 150 },
-  { id: 'goat', name: 'ماعز', icon: 'goat', breeds: ['شامي (دمشقي)', 'جبلي', 'بلدي'], gestationDays: 150 },
-  { id: 'cattle', name: 'أبقار', icon: 'cow', breeds: ['هولشتاين فريزيان (الهولندية)', 'شامي', 'عكشي', 'محلي', 'هجين هولندي'], gestationDays: 283 },
-  { id: 'poultry', name: 'دواجن', icon: 'chicken', breeds: ['بلدي', 'بياض', 'لاحم'], incubationDays: 21 },
-  { id: 'camel', name: 'جمال', icon: 'camel', breeds: ['عربي'], gestationDays: 390 },
-  { id: 'horse', name: 'خيول', icon: 'horse', breeds: ['عربي أصيل'], gestationDays: 340 },
+  { id: 'sheep', name: 'أغنام', icon: 'sheep', breeds: names('sheep'), gestationDays: 150 },
+  { id: 'goat', name: 'ماعز', icon: 'goat', breeds: names('goat'), gestationDays: 150 },
+  { id: 'cattle', name: 'أبقار', icon: 'cow', breeds: names('cattle'), gestationDays: 283 },
+  { id: 'poultry', name: 'دواجن', icon: 'chicken', breeds: names('poultry'), incubationDays: 21 },
+  { id: 'camel', name: 'جمال', icon: 'camel', breeds: names('camel'), gestationDays: 390 },
+  { id: 'horse', name: 'خيول', icon: 'horse', breeds: names('horse'), gestationDays: 340 },
 ];
 
 export const speciesInfo = (s: Species) => SPECIES.find((x) => x.id === s)!;
@@ -29,6 +32,12 @@ export const VACCINES: Partial<Record<Species, VaccinePlan[]>> = {
     { name: 'طاعون المجترات الصغيرة (PPR)', months: [6, 7], note: 'نيسان – أيار · إلزامي ومجاني', confidence: 85 },
     { name: 'التسمم المعوي', months: [6], note: 'نيسان', confidence: 75 },
     { name: 'الحمى القلاعية', months: [6, 0, 1], note: 'جرعة في نيسان ومعززة في تشرين', confidence: 80 },
+  ],
+  // Camels: WOAH Terrestrial Manual (camelpox) and MEWA campaigns. Timing follows the ministry's campaign in each area.
+  camel: [
+    { name: 'جدري الإبل', months: [], note: 'الحي المضعف يحمي 6 سنوات على الأقل، والمعطل سنة · للحيران من عمر 6 أشهر حسب الطبيب', confidence: 85 },
+    { name: 'التسمم المعوي (كلوستريديا)', months: [], note: 'مرة في السنة، وقبل التسمين', confidence: 70 },
+    { name: 'حملة الوزارة', months: [], note: 'تطعيمات مجانية تحددها وزارة البيئة في منطقتك', confidence: 80 },
   ],
   cattle: [
     { name: 'الحمى القلاعية', months: [6, 0, 1], note: 'مرتان في السنة · إلزامي ومجاني', confidence: 90 },

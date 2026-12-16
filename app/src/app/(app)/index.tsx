@@ -133,6 +133,16 @@ export default function Home() {
       ) : null}
 
       {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? (
+        <>
+        <Card onPress={() => router.push('/guide')}>
+          <Row>
+            <Text style={{ fontSize: 34 }}>📘</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <H2>دليل الزراعة والتربية</H2>
+              <P small>خضار وفواكه ونخيل وزهور وبن وأعلاف: ماذا يناسب أرضك ومتى تزرعه. وسلالات الحيوانات والإبل وتغذيتها.</P>
+            </View>
+          </Row>
+        </Card>
         <Card onPress={() => router.push('/ask')}>
           <Row>
             <Text style={{ fontSize: 34 }}>🎙️</Text>
@@ -142,6 +152,7 @@ export default function Home() {
             </View>
           </Row>
         </Card>
+        </>
       ) : null}
 
       {profile.role === 'member' ? <RemindersCard profile={profile} /> : null}

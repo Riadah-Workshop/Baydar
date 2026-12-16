@@ -14,7 +14,7 @@ import { isEmail } from '../login';
  */
 export const DEMO_CODE = '123456';
 export const DEMO_PASSWORD = 'Baydar#2026';
-const KEY = 'baydar-demo-v6';
+const KEY = 'baydar-demo-v7';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -111,6 +111,9 @@ function seed(): DB {
     mk('an-4', 'cattle', 'BQ-031', 'شامي', 'female', 60),
     mk('an-5', 'poultry', 'قن 1', 'بياض', 'group', 7, 25),
     mk('an-6', 'cattle', 'BQ-044', 'هولشتاين فريزيان (الهولندية)', 'female', 48),
+    { ...mk('an-7', 'camel', 'مجهم-12', 'المجاهيم', 'female', 84), owner_id: 'demo-saudi', id_method: 'microchip' as const, eid: '682000000000112' },
+    { ...mk('an-8', 'camel', 'وضحى-3', 'المغاتير (الوضح)', 'female', 60), owner_id: 'demo-saudi', id_method: 'microchip' as const, eid: '682000000000103', tag_color: 'أبيض' },
+    { ...mk('an-9', 'sheep', 'نجدي 1–40', 'نجدي', 'group', 20, 40), owner_id: 'demo-saudi', tag_color: 'أصفر' },
   ];
   const events: AnimalEvent[] = [
     { id: 'ev-1', animal_id: 'an-1', kind: 'vaccination', title: 'طاعون المجترات الصغيرة (PPR)', details: null, withdrawal_days: null, occurred_on: '2026-04-12', due_on: null, created_by: farmer, created_at: daysAgo(240) },
@@ -505,6 +508,7 @@ export function createDemoBackend(): Backend {
     async createAnimal(input) {
       const { d, p } = await me();
       if (d.animals.some((a) => a.owner_id === p.id && a.tag === input.tag)) throw new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
+      if (input.eid && d.animals.some((a) => a.owner_id === p.id && a.eid === input.eid)) throw new AppError('هذا الرقم الإلكتروني مسجل لحيوان آخر عندك.', 'duplicate');
       const a: Animal = { ...input, id: uuid(), owner_id: p.id, isolated: false, created_at: now() };
       d.animals.unshift(a); await save(); return a;
     },
@@ -513,6 +517,7 @@ export function createDemoBackend(): Backend {
       const a = d.animals.find((x) => x.id === id && x.owner_id === p.id);
       if (!a) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
       if (patch.tag && d.animals.some((x) => x.owner_id === p.id && x.id !== id && x.tag === patch.tag)) throw new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
+      if (patch.eid && d.animals.some((x) => x.owner_id === p.id && x.id !== id && x.eid === patch.eid)) throw new AppError('هذا الرقم الإلكتروني مسجل لحيوان آخر عندك.', 'duplicate');
       Object.assign(a, patch); await save(); return a;
     },
     async setAnimalIsolated(id, isolated) {

@@ -59,8 +59,12 @@ export type Animal = {
   head_count: number;
   isolated: boolean;
   notes: string | null;
+  id_method?: IdMethod;   // how the animal is marked
+  eid?: string | null;    // electronic number (ear tag, bolus or chip), 15 digits ISO 11784
+  tag_color?: string | null;
   created_at: string;
 };
+export type IdMethod = 'ear_tag' | 'ear_tag_rfid' | 'bolus' | 'microchip' | 'collar' | 'brand' | 'none';
 export type AnimalInput = (Omit<Animal, 'id' | 'owner_id' | 'created_at' | 'isolated'>) & { id?: string }; // id chosen on the phone when saved offline
 
 export type AnimalEvent = {

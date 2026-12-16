@@ -62,6 +62,11 @@ export default function Herd() {
         );
       })}
       <Button title="أضف حيواناً أو مجموعة" onPress={() => router.push('/herd/new')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexGrow: 1 }}><Button title="📷 ابحث بالوسم" variant="secondary" onPress={() => router.push('/herd/scan')} /></View>
+        <View style={{ flexGrow: 1 }}><Button title="🖨 ملصقات QR" variant="secondary" onPress={() => router.push('/herd/labels')} /></View>
+        <View style={{ flexGrow: 1 }}><Button title="📘 دليل التربية" variant="secondary" onPress={() => router.push({ pathname: '/guide/animals', params: filter ? { species: filter } : {} })} /></View>
+      </View>
       </>
       <>
       {point && kinds.length ? (
