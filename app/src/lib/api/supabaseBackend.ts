@@ -49,6 +49,9 @@ function toAppError(err: unknown): AppError {
   if (msg.includes('no longer open')) return new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
   if (code === '42501' || msg.includes('permission') || msg.includes('row-level security') || msg.includes('not allowed'))
     return new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+  // A column or table the app expects is missing: the server database is behind the app (an update was not applied yet).
+  if (code === '42703' || code === '42P01' || code === 'PGRST204' || code === 'PGRST205')
+    return new AppError('الخادم يحتاج تحديثاً لهذه الميزة الجديدة. حاول بعد قليل، وإن تكرر فأبلغ إدارة بيدر.', 'unavailable');
   if (code === '23505') return new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
   if (code === '23514') return new AppError('بعض القيم غير صحيحة. راجع الحقول.', 'invalid');
   if (msg.includes('network') || msg.includes('fetch')) return new AppError('تعذّر الاتصال. تأكد من الإنترنت.', 'network');
