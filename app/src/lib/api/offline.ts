@@ -25,7 +25,7 @@ const WHAT: Record<QueuedMethod, string> = {
   addMoney: 'سطر حساب', deleteMoney: 'حذف سطر حساب', createAnimal: 'حيوان جديد', setAnimalIsolated: 'عزل حيوان', addAnimalEvent: 'سجل حيوان',
   savePoultryLog: 'سجل المدجنة', createHatchBatch: 'دفعة تفقيس', updateHatchBatch: 'تحديث دفعة', addLandPoint: 'نقطة أرض',
 };
-const READS = ['getMyProfile', 'listLands', 'getLand', 'listLandPoints', 'listAnimals', 'getAnimal', 'listAnimalEvents', 'listHouses', 'getHouse',
+const READS = ['getMyProfile', 'listLands', 'getLand', 'listLandPoints', 'listMyCorners', 'listAnimals', 'getAnimal', 'listAnimalEvents', 'listHouses', 'getHouse',
   'listPoultryLogs', 'listHatchBatches', 'getHatchBatch', 'listRequests', 'getRequest', 'listMessages', 'listBroadcasts', 'listMoney', 'listDiagnoses', 'listQuestions'] as const;
 
 const uuid = () =>

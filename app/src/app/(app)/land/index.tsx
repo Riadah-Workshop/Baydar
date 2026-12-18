@@ -18,10 +18,11 @@ export default function Lands() {
         <Card key={l.id} onPress={() => router.push(`/land/${l.id}`)} accessibilityLabel={l.name}>
           <H2>{l.name}</H2>
           <P small>{[l.governorate, l.village].filter(Boolean).join(' · ')}</P>
-          <P small muted>{l.area_dunam ? `${l.area_dunam} دونم · ` : ''}{IRR[l.irrigation]}{l.soil_ph ? ` · pH ${l.soil_ph}` : ' · بلا تحليل تربة'}</P>
+          <P small muted>{l.area_dunam ? `${l.area_dunam} دونم · ` : ''}{IRR[l.irrigation]}{l.soil_ph ? ` · pH ${l.soil_ph}` : ' · بلا تحليل تربة'}{l.latitude != null ? ' · 📍 على الخريطة' : ''}</P>
         </Card>
       ))}
-      <Button title="أضف أرضاً" onPress={() => router.push('/land/new')} />
+      <Button title={data?.length ? 'أضف أرضاً أخرى' : 'أضف أرضاً'} onPress={() => router.push('/land/new')} />
+      {data?.length ? <P small muted>أضف ما تشاء من الأراضي، لكل أرض ملفها. لا تتكرر أرض بالاسم نفسه أو بالمكان نفسه.</P> : null}
     </Screen>
   );
 }

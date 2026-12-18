@@ -45,7 +45,8 @@ export interface Backend {
   listLandPoints(landId: string): Promise<LandPoint[]>; // ordered by seq, photo_url resolved
   addLandPoint(input: LandPointInput, photo?: PhotoInput | null): Promise<LandPoint>;
   deleteLandPoint(id: string): Promise<void>;
-  replaceCorners(landId: string, corners: Omit<LandPointInput, 'land_id' | 'kind'>[]): Promise<void>; // drawn by dimensions
+  replaceCorners(landId: string, corners: Omit<LandPointInput, 'land_id' | 'kind'>[]): Promise<void>; // map, GPS walk or dimensions; [] clears
+  listMyCorners(): Promise<{ land_id: string; seq: number; latitude: number; longitude: number }[]>; // corners of all my lands
   // --- animals
   listAnimals(): Promise<Animal[]>;
   getAnimal(id: string): Promise<Animal | null>;
