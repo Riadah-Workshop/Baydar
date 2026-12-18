@@ -8,6 +8,7 @@ import { MONTHS, MONTHS_SHORT, STAGE_TEXT, recommend, seasonIndex, stageOf, task
 import { ZONES, govPoint } from '../../../content/governorates';
 import { farmAdvice } from '../../../content/agroWeather';
 import { WeatherCard } from '../../../components/WeatherCard';
+import { LandOnMapCard } from '../../../components/map/LandOnMapCard';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
@@ -63,6 +64,8 @@ export default function LandDetail() {
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>مجسم الأرض ثلاثي الأبعاد وخطة الزراعة</Text>
         <Text style={{ color: '#E3F0E5', fontSize: 13.5 }}>امسح أرضك بالهاتف وصوّر نقاطها، لترى طريقة الزرع والبذار والكميات والتواريخ على المجسم.</Text>
       </Card>
+
+      <LandOnMapCard land={land} onChanged={reload} />
 
       {point ? (
         <WeatherCard lat={point.lat} lon={point.lon} title="الطقس الآن وما يعنيه لأرضك"

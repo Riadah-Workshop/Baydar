@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { duplicateText } from '../landShape';
 import { AppState, Platform } from 'react-native';
 import { config } from '../config';
 import { secureStorage } from '../secureStorage';
@@ -23,7 +24,7 @@ const newId = () => {
 };
 
 function toAppError(err: unknown): AppError {
-  const e = err as { message?: string; code?: string; status?: number; name?: string };
+  const e = err as { message?: string; code?: string; status?: number; name?: string; details?: string; hint?: string };
   const msg = (e?.message ?? '').toLowerCase();
   const code = e?.code ?? '';
   if (e?.status === 429 || msg.includes('rate limit') || msg.includes('too many'))
@@ -49,6 +50,9 @@ function toAppError(err: unknown): AppError {
   if (msg.includes('no longer open')) return new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
   if (code === '42501' || msg.includes('permission') || msg.includes('row-level security') || msg.includes('not allowed'))
     return new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+  if (code === 'BD001') return new AppError(duplicateText(e.details ?? '', e.hint === 'name' ? 'name' : 'place'), 'duplicate');
+  if (code === '23505' && msg.includes('lands_owner_name')) return new AppError('عندك أرض بهذا الاسم. اختر اسماً آخر.', 'duplicate');
+  if (code === '22023' && e.hint) return new AppError(e.hint, 'invalid');
   if (code === '23505') return new AppError('هذا الرقم أو التاغ مستخدم مسبقاً.', 'duplicate');
   if (code === '23514') return new AppError('بعض القيم غير صحيحة. راجع الحقول.', 'invalid');
   if (msg.includes('network') || msg.includes('fetch')) return new AppError('تعذّر الاتصال. تأكد من الإنترنت.', 'network');
@@ -294,10 +298,14 @@ export function createSupabaseBackend(): Backend {
       if (pt?.photo_path) await sb.storage.from('land-photos').remove([pt.photo_path]);
       await run(sb.from('land_points').delete().eq('id', id));
     },
+    async listMyCorners() {
+      const me = await uid();
+      return run(sb.from('land_points').select('land_id,seq,latitude,longitude').eq('kind', 'corner').eq('owner_id', me).order('seq')) as Promise<{ land_id: string; seq: number; latitude: number; longitude: number }[]>;
+    },
     async replaceCorners(landId, corners) {
-      const owner_id = await uid();
-      await run(sb.from('land_points').delete().eq('land_id', landId).eq('kind', 'corner'));
-      if (corners.length) await run(sb.from('land_points').insert(corners.map((c) => ({ ...c, land_id: landId, kind: 'corner', owner_id }))));
+      if (!corners.length) { await run(sb.from('land_points').delete().eq('land_id', landId).eq('kind', 'corner')); return; }
+      // one step on the server: checks it is not another land, sets the centre and (if empty) the area
+      await run(sb.rpc('set_land_corners', { p_land: landId, p_corners: corners.map((c) => ({ latitude: c.latitude, longitude: c.longitude, altitude_m: c.altitude_m ?? null, accuracy_m: c.accuracy_m ?? null })) }));
     },
 
     // ---- poultry

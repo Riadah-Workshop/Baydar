@@ -212,7 +212,7 @@ async def main():
         assert await page.get_by_text('متى تزرع؟', exact=True).count(), 'when to plant'
         assert await page.get_by_text('اتجاه الخطوط', exact=False).count(), 'row direction'
         await page.wait_for_timeout(1500); await shot('30_plan_olive')
-        svg = page.locator('svg').filter(has=page.locator('polygon')).first
+        svg = page.locator('svg').filter(has=page.locator('polygon')).filter(visible=True).last
         box = await svg.bounding_box()
         await page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] / 2); await page.mouse.down()
         await page.mouse.move(box['x'] + box['width'] * 0.7, box['y'] + box['height'] / 2, steps=8); await page.mouse.up()

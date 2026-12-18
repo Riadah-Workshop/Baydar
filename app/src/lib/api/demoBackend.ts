@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { areaDunam, areaM2, centroid, duplicateText, sameLand, type Boundary } from '../landShape';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
@@ -14,6 +15,17 @@ import { isEmail } from '../login';
  */
 export const DEMO_CODE = '123456';
 export const DEMO_PASSWORD = 'Baydar#2026';
+
+/** Same rules as the database (migration 17): no two lands of one owner with the same name or on the same place. */
+function notDuplicate(d: { lands: Land[]; points: LandPoint[] }, l: Land, checkName: boolean, checkPlace: boolean, poly?: Boundary) {
+  const cornersOf = (id: string): Boundary => d.points.filter((x) => x.land_id === id && x.kind === 'corner').sort((a, b) => a.seq - b.seq).map((x) => [x.latitude, x.longitude]);
+  for (const o of d.lands) {
+    if (o.owner_id !== l.owner_id || o.id === l.id) continue;
+    const what = sameLand({ ...l, corners: poly ?? [] }, { ...o, corners: cornersOf(o.id) }, checkName, checkPlace);
+    if (what) throw new AppError(duplicateText(o.name, what), 'duplicate');
+  }
+}
+
 const KEY = 'baydar-demo-v7';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
@@ -458,11 +470,14 @@ export function createDemoBackend(): Backend {
       const l = d.lands.find((x) => x.id === id && x.owner_id === p.id);
       if (!l) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
       if (patch.soil_ph != null && (patch.soil_ph < 3 || patch.soil_ph > 11)) throw new AppError('درجة الحموضة بين 3 و11.', 'invalid');
-      Object.assign(l, patch); await save(); return l;
+      const next = { ...l, ...patch, name: (patch.name ?? l.name).trim() };
+      notDuplicate(d, next, next.name.toLowerCase() !== l.name.toLowerCase(), next.latitude !== l.latitude || next.longitude !== l.longitude);
+      Object.assign(l, patch, { name: next.name }); await save(); return l;
     },
     async createLand(input) {
       const { d, p } = await me();
-      const l: Land = { ...input, id: uuid(), owner_id: p.id, created_at: now() };
+      const l: Land = { ...input, name: input.name.trim(), id: uuid(), owner_id: p.id, created_at: now() };
+      notDuplicate(d, l, true, l.latitude != null);
       d.lands.unshift(l); await save(); return l;
     },
     async deleteLand(id) {
@@ -491,11 +506,23 @@ export function createDemoBackend(): Backend {
       d.points.push(pt); await save(); return { ...pt, photo_url: photo_path };
     },
     async deleteLandPoint(id) { const { d, p } = await me(); d.points = d.points.filter((x) => !(x.id === id && x.owner_id === p.id)); await save(); },
+    async listMyCorners() {
+      const { d, p } = await me();
+      return d.points.filter((x) => x.owner_id === p.id && x.kind === 'corner').sort((a, b) => a.seq - b.seq).map(({ land_id, seq, latitude, longitude }) => ({ land_id, seq, latitude, longitude }));
+    },
     async replaceCorners(landId, corners) {
       const { d, p } = await me();
-      if (!d.lands.some((l) => l.id === landId && l.owner_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const land = d.lands.find((l) => l.id === landId && l.owner_id === p.id);
+      if (!land) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (!corners.length) { d.points = d.points.filter((x) => !(x.land_id === landId && x.kind === 'corner')); await save(); return; }
+      if (corners.length < 3) throw new AppError('حدّد 3 زوايا على الأقل.', 'invalid');
+      const poly: Boundary = corners.map((c) => [c.latitude, c.longitude]);
+      if (areaM2(poly) < 20) throw new AppError('الزوايا متلاصقة: حدّد زوايا الأرض الحقيقية.', 'invalid');
+      const [clat, clon] = centroid(poly);
+      notDuplicate(d, { ...land, latitude: clat, longitude: clon }, false, true, poly);
       d.points = d.points.filter((x) => !(x.land_id === landId && x.kind === 'corner'));
-      corners.forEach((c) => d.points.push({ ...c, land_id: landId, kind: 'corner', id: uuid(), owner_id: p.id, note: c.note ?? null, photo_path: null, created_at: now() }));
+      corners.forEach((c, i) => d.points.push({ ...c, seq: i, land_id: landId, kind: 'corner', id: uuid(), owner_id: p.id, note: c.note ?? null, photo_path: null, created_at: now() }));
+      land.latitude = clat; land.longitude = clon; land.area_dunam = land.area_dunam ?? areaDunam(poly);
       await save();
     },
 
