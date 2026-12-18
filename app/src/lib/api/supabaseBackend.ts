@@ -50,6 +50,9 @@ function toAppError(err: unknown): AppError {
   if (msg.includes('no longer open')) return new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
   if (code === '42501' || msg.includes('permission') || msg.includes('row-level security') || msg.includes('not allowed'))
     return new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+  // A column, table or function the app expects is missing: the server database is behind the app (an update was not applied yet).
+  if (code === '42703' || code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST204' || code === 'PGRST205')
+    return new AppError('الخادم يحتاج تحديثاً لهذه الميزة الجديدة. حاول بعد قليل، وإن تكرر فأبلغ إدارة بيدر.', 'unavailable');
   if (code === 'BD001') return new AppError(duplicateText(e.details ?? '', e.hint === 'name' ? 'name' : 'place'), 'duplicate');
   if (code === '23505' && msg.includes('lands_owner_name')) return new AppError('عندك أرض بهذا الاسم. اختر اسماً آخر.', 'duplicate');
   if (code === '22023' && e.hint) return new AppError(e.hint, 'invalid');
