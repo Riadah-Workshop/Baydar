@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Platform, Text, View } from 'react-native';
 import { hasPlaceholders, type Lang, type LegalDoc } from '../content/legal';
-import { colors } from '../lib/theme';
+import { colors, alignLeft } from '../lib/theme';
 import { Banner, Button, Card, Chip, H1, H2, P, Row, Screen } from './ui';
 
 /** Privacy policy or terms, readable signed in or out, in Arabic (default) or English (?lang=en). */
@@ -13,7 +13,7 @@ export function LegalPage({ docs, other }: { docs: Record<Lang, LegalDoc>; other
   const en = lang === 'en';
   // English reads left to right inside the right-to-left app.
   const dirProps = Platform.OS === 'web' ? ({ dir: en ? 'ltr' : 'rtl' } as object) : {};
-  const textDir = en ? { writingDirection: 'ltr' as const, textAlign: 'left' as const } : undefined;
+  const textDir = en ? { writingDirection: 'ltr' as const, ...alignLeft } : undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const setLang = (l: Lang) => router.setParams({ lang: l });
 

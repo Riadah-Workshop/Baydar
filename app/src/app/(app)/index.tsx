@@ -14,7 +14,7 @@ import type { Weather } from '../../lib/weather';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useLoad } from '../../lib/useLoad';
-import { colors } from '../../lib/theme';
+import { colors, alignRight } from '../../lib/theme';
 
 const ROLE_LABEL = { member: 'مزارع / مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع', admin: 'مدير المنصة' } as const;
 
@@ -127,8 +127,8 @@ export default function Home() {
 
       {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? (
         <Card onPress={() => router.push('/diagnose')} style={{ backgroundColor: colors.green, borderColor: colors.green }}>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'right' }}>صوّر المشكلة</Text>
-          <Text style={{ color: '#E8F0EA', textAlign: 'right' }}>نبتة مريضة أو حيوان أو طير؟ صوّره لتعرف الأسباب المحتملة وما تفعله أولاً.</Text>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', ...alignRight }}>صوّر المشكلة</Text>
+          <Text style={{ color: '#E8F0EA', ...alignRight }}>نبتة مريضة أو حيوان أو طير؟ صوّره لتعرف الأسباب المحتملة وما تفعله أولاً.</Text>
         </Card>
       ) : null}
 

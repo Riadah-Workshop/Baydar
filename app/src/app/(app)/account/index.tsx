@@ -12,7 +12,7 @@ import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { showLogin } from '../../../lib/login';
-import { colors } from '../../../lib/theme';
+import { colors, alignRight } from '../../../lib/theme';
 import { errorText } from '../../../lib/useLoad';
 
 const VERIFY = { verified: 'موثّق', pending: 'قيد المراجعة', rejected: 'مرفوض — أعد الإرسال', none: 'غير موثّق' } as const;
@@ -61,9 +61,9 @@ export default function Account() {
           <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{initial}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'right' }} numberOfLines={1}>{profile.full_name || 'بلا اسم'}</Text>
-          <Text style={{ fontSize: 13.5, color: colors.muted, textAlign: 'right' }} numberOfLines={1}>{login}{ROLE[profile.role] ? ` · ${ROLE[profile.role]}` : ''}</Text>
-          {place ? <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'right' }} numberOfLines={1}>{place}</Text> : null}
+          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, ...alignRight }} numberOfLines={1}>{profile.full_name || 'بلا اسم'}</Text>
+          <Text style={{ fontSize: 13.5, color: colors.muted, ...alignRight }} numberOfLines={1}>{login}{ROLE[profile.role] ? ` · ${ROLE[profile.role]}` : ''}</Text>
+          {place ? <Text style={{ fontSize: 13, color: colors.muted, ...alignRight }} numberOfLines={1}>{place}</Text> : null}
         </View>
         <Text style={{ color: colors.green, fontWeight: '700' }}>تعديل</Text>
       </Pressable>

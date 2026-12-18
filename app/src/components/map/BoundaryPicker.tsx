@@ -3,7 +3,7 @@ import { Modal, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { areaDunam, orderCorners, sidesM, type Boundary, type Corner } from '../../lib/landShape';
 import { pickLocation } from '../../lib/location';
-import { colors } from '../../lib/theme';
+import { colors, alignRight } from '../../lib/theme';
 import { Banner, Button } from '../ui';
 import { LandMap, type LandMapHandle } from './LandMap';
 import type { MapMsg } from './mapHtml';
@@ -42,15 +42,15 @@ export function BoundaryPicker({ visible, title, center, zoom, initial, others, 
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={{ flex: 1, backgroundColor: colors.ground, paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 2 }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'right' }}>{title}</Text>
-          <Text style={{ fontSize: 13.5, color: colors.muted, textAlign: 'right' }}>اضغط على زوايا الأرض الأربع على صورة القمر الصناعي. أراضيك الأخرى تظهر بخط متقطع.</Text>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, ...alignRight }}>{title}</Text>
+          <Text style={{ fontSize: 13.5, color: colors.muted, ...alignRight }}>اضغط على زوايا الأرض الأربع على صورة القمر الصناعي. أراضيك الأخرى تظهر بخط متقطع.</Text>
         </View>
         <View style={{ flex: 1 }}>
           {visible ? <LandMap ref={map} init={{ center, zoom, points: initial, others, max }} onMessage={onMessage} /> : null}
         </View>
         <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white }}>
           {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
-          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'right' }} accessibilityLiveRegion="polite">
+          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, ...alignRight }} accessibilityLiveRegion="polite">
             {pts.length < 4 ? `الزوايا: ${pts.length} من 4` : `المساحة نحو ${area?.toLocaleString('ar')} دونم${sides ? ` · الأضلاع ${sides.map((s) => s.toLocaleString('ar')).join(' / ')} م` : ''}`}
           </Text>
           <Button title="📍 أنا واقف على زاوية: أضفها من موقعي" variant="secondary" onPress={here} loading={busy} disabled={pts.length >= max} />

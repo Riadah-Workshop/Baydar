@@ -9,6 +9,7 @@ import { SPECIES, VACCINES, speciesInfo } from '../../../content/livestock';
 import { countryOf } from '../../../content/places';
 import type { Species } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
+import { alignRight } from '../../../lib/theme';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
 
@@ -38,7 +39,7 @@ export default function AnimalGuide() {
             {breedsFor(species, country).map((b) => (
               <View key={b.name} style={{ gap: 2 }}>
                 <Row>
-                  <Text style={{ fontWeight: '700', flex: 1, textAlign: 'right' }}>{b.name}</Text>
+                  <Text style={{ fontWeight: '700', flex: 1, ...alignRight }}>{b.name}</Text>
                   {country && b.countries.includes(country) ? <Badge tone="good" label="في بلدك" /> : null}
                 </Row>
                 <P small>{b.purpose}{b.note ? ` · ${b.note}` : ''}</P>

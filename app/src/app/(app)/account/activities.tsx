@@ -5,7 +5,7 @@ import { SettingsScreen } from '../../../components/settings';
 import { Banner } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { colors } from '../../../lib/theme';
+import { colors, alignRight } from '../../../lib/theme';
 import { errorText } from '../../../lib/useLoad';
 
 /** What I do: farming, livestock, poultry. Only these sections show in the app. */
@@ -31,8 +31,8 @@ export default function Activities() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 2, borderColor: on ? colors.green : colors.line, backgroundColor: on ? colors.greenTint : colors.white, padding: 12 }}>
               <Icon3D name={icon} size={48} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink, textAlign: 'right' }}>{t}</Text>
-                <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'right' }}>{sub}</Text>
+                <Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink, ...alignRight }}>{t}</Text>
+                <Text style={{ fontSize: 13, color: colors.muted, ...alignRight }}>{sub}</Text>
               </View>
               <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? colors.green : colors.line, backgroundColor: on ? colors.green : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                 {on ? <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text> : null}

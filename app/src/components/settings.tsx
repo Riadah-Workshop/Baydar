@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors } from '../lib/theme';
+import { colors, alignRight } from '../lib/theme';
 import { Button, H1, P, Screen } from './ui';
 
 export type SettingsIconName = 'user' | 'leaf' | 'bell' | 'badge' | 'mail' | 'lock' | 'devices' | 'download' | 'shield' | 'logout' | 'trash' | 'refresh' | 'doc';
@@ -104,10 +104,10 @@ export function SettingsScreen({ title, intro, children }: { title: string; intr
 const st = StyleSheet.create({
   icon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   group: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  groupTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, textAlign: 'right', paddingHorizontal: 6 },
-  footer: { fontSize: 12.5, color: colors.muted, textAlign: 'right', paddingHorizontal: 6, lineHeight: 19 },
+  groupTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, ...alignRight, paddingHorizontal: 6 },
+  footer: { fontSize: 12.5, color: colors.muted, ...alignRight, paddingHorizontal: 6, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginStart: 58 },
-  title: { fontSize: 16, fontWeight: '600', color: colors.ink, textAlign: 'right' },
-  value: { fontSize: 13, color: colors.muted, textAlign: 'right' },
+  title: { fontSize: 16, fontWeight: '600', color: colors.ink, ...alignRight },
+  value: { fontSize: 13, color: colors.muted, ...alignRight },
 });

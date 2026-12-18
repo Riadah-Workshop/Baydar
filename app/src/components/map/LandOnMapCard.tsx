@@ -6,7 +6,7 @@ import { api, type Land } from '../../lib/api';
 import { areaDunam, centroid, googleMapsUrl, googlePinUrl, landKml, sidesM, type Boundary, type Corner } from '../../lib/landShape';
 import { myLandPlaces } from '../../lib/myLands';
 import { shareTextFile } from '../../lib/shareFile';
-import { colors } from '../../lib/theme';
+import { colors, alignRight } from '../../lib/theme';
 import { errorText, useLoad } from '../../lib/useLoad';
 import { Banner, Button, Card, Chip, H2, P } from '../ui';
 import { BoundaryPicker } from './BoundaryPicker';
@@ -65,7 +65,7 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <Outline b={corners} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontWeight: '800', fontSize: 18, color: colors.ink, textAlign: 'right' }}>{areaDunam(corners).toLocaleString('ar')} دونم</Text>
+            <Text style={{ fontWeight: '800', fontSize: 18, color: colors.ink, ...alignRight }}>{areaDunam(corners).toLocaleString('ar')} دونم</Text>
             <P small>{corners.length} زوايا · الأضلاع {sidesM(corners).map((s) => s.toLocaleString('ar')).join(' / ')} م</P>
             <P small muted>المساحة من الزوايا، وقد تختلف قليلاً عن المسجلة.</P>
           </View>
