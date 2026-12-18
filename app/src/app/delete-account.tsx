@@ -3,6 +3,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Button, Card, Divider, H1, H2, P, Screen } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { alignLeft } from '../lib/theme';
 
 /**
  * Public page, signed in or out: https://baydar.tech/delete-account
@@ -10,7 +11,7 @@ import { useAuth } from '../lib/auth';
  * without the app installed. Deletion itself happens in "My account" (the same screen in the app and on the website).
  * Keep this text in line with deleteAccount() and delete_my_account() when either changes.
  */
-const ltr = { textAlign: 'left', writingDirection: 'ltr' } as const;
+const ltr = { ...alignLeft, writingDirection: 'ltr' } as const;
 
 export default function DeleteAccount() {
   const { userId } = useAuth();

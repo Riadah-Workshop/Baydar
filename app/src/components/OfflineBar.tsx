@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { offline, type OfflineStatus } from '../lib/api';
-import { colors } from '../lib/theme';
+import { colors, alignRight } from '../lib/theme';
 
 /** Sends waiting changes when the app comes back to the front, and every 30 seconds while some wait. */
 let started = false;
@@ -26,7 +26,7 @@ export function OfflineBar() {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={text} onPress={() => (bad ? offline.clearFailed() : void offline.sync())}>
       <View style={{ backgroundColor: bad ? colors.badBg : colors.warnBg, paddingVertical: 8, paddingHorizontal: 14 }}>
-        <Text style={{ color: bad ? colors.badInk : colors.warnInk, fontSize: 13, fontWeight: '600', textAlign: 'right' }}>{text}</Text>
+        <Text style={{ color: bad ? colors.badInk : colors.warnInk, fontSize: 13, fontWeight: '600', ...alignRight }}>{text}</Text>
       </View>
     </Pressable>
   );
