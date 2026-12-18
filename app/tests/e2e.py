@@ -51,12 +51,21 @@ async def main():
         await page.get_by_role('tab', name='قطيعي').first.click(); await page.wait_for_timeout(800); await shot('06_herd')
         await page.get_by_text('SY-0214', exact=False).first.click(); await page.wait_for_timeout(800); await shot('07_animal')
         await page.get_by_role('tab', name='حسابي').first.click(); await page.wait_for_timeout(600)
-        # turn off livestock → herd tab disappears
-        await page.get_by_role('checkbox', name='أربي مواشي').first.click(); await page.wait_for_timeout(1000)
-        assert not await page.get_by_role('tab', name='قطيعي').count(), 'herd tab hidden after disabling livestock'
-        await page.get_by_role('checkbox', name='أربي مواشي').first.click(); await page.wait_for_timeout(1000)
-        assert await page.get_by_role('tab', name='قطيعي').count(), 'herd tab back'
         await shot('08_account')
+        # account menu: each row opens its own screen
+        for row, title in [('كلمة السر', 'كلمة السر الحالية'), ('تنزيل نسخة من بياناتي', 'نزّل نسخة من بياناتي'), ('الخصوصية', 'سياسة الخصوصية'), ('حذف الحساب', 'احذف حسابي نهائياً')]:
+            await page.get_by_role('button', name=__import__('re').compile('^' + row)).filter(visible=True).first.click(); await page.wait_for_timeout(700)
+            assert await page.get_by_text(title, exact=False).filter(visible=True).count(), f'{row} screen'
+            await page.get_by_text('→ حسابي', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(600)
+        assert not await page.get_by_label('كلمة السر الحالية', exact=True).filter(visible=True).count(), 'password fields hidden on the menu'
+        # turn off livestock → herd tab disappears
+        await page.get_by_role('button', name=__import__('re').compile('^نشاطاتي')).filter(visible=True).first.click(); await page.wait_for_timeout(700)
+        await page.get_by_role('checkbox', name='أربي مواشي').filter(visible=True).first.click(); await page.wait_for_timeout(1000)
+        assert not await page.get_by_role('tab', name='قطيعي').count(), 'herd tab hidden after disabling livestock'
+        await page.get_by_role('checkbox', name='أربي مواشي').filter(visible=True).first.click(); await page.wait_for_timeout(1000)
+        assert await page.get_by_role('tab', name='قطيعي').count(), 'herd tab back'
+        await shot('08b_activities')
+        await page.get_by_text('→ حسابي', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(600)
         await tap('تسجيل الخروج'); await page.wait_for_timeout(1000)
 
         # vet accepts the request
