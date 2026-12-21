@@ -34,12 +34,13 @@ export async function askModel(question: string, ctx: AskContext, env: { apiKey:
   const model = env.model ?? 'claude-haiku-5-5';
   const r = await postMessages(`${env.base ?? 'https://api.anthropic.com'}/v1/messages`, {
     headers: { 'x-api-key': env.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens: 700, system: systemPrompt(ctx), messages: [{ role: 'user', content: question.trim() }] }),
+    // room for a model that thinks before it answers (the prompt keeps the answer itself short)
+    body: JSON.stringify({ model, max_tokens: 2000, system: systemPrompt(ctx), messages: [{ role: 'user', content: question.trim() }] }),
     timeoutMs: 30_000,
   }, f, env.waitMs);
   if (!r.ok) throw await modelError(r);
   const j = (await r.json()) as { content?: { type: string; text?: string }[] };
   const answer = clean((j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n'));
-  if (!answer) throw new ModelError('empty', 'no text in the answer');
+  if (!answer) throw new ModelError(`empty ${(j as { stop_reason?: string }).stop_reason ?? ''}`.trim(), 'no text in the answer');
   return { answer, model };
 }

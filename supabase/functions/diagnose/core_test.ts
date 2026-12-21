@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { askModel, clean, invalid, ownPhoto, photoProblem, toBase64, userText } from './core.ts';
+import { answerOf, askModel, clean, invalid, modelOptions, ownPhoto, photoProblem, toBase64, userText } from './core.ts';
 
 const jpeg = '/9j/' + 'A'.repeat(2000);
 
@@ -34,7 +34,7 @@ Deno.test('prompt carries the farmer context', () => {
   assert(t.includes('البندورة') && t.includes('درعا') && t.includes('بقع بنية'));
 });
 
-Deno.test('calls the model with the photo and a forced tool answer', async () => {
+Deno.test('calls the model with the photo and the tool offered, not forced', async () => {
   let sent: Record<string, unknown> = {};
   const fake = (async (_u: string | URL | Request, init?: RequestInit) => {
     sent = JSON.parse(init!.body as string);
@@ -44,7 +44,11 @@ Deno.test('calls the model with the photo and a forced tool answer', async () =>
   assertEquals(result.causes[0].name, 'اللفحة المبكرة');
   assertEquals(result.expert, 'agronomist');
   assertEquals(model, 'claude-sonnet-5-5');
-  assertEquals((sent.tool_choice as { name: string }).name, 'diagnosis');
+  assertEquals(sent.tool_choice, undefined, 'Sonnet 5.5 rejects a forced tool_choice');
+  assertEquals((sent.tools as { name: string }[])[0].name, 'diagnosis');
+  assertEquals(sent.thinking, { type: 'between_tools' });
+  assertEquals(sent.output_config, { effort: 'medium' });
+  assertEquals(sent.max_tokens, 4096);
   const content = (sent.messages as { content: { type: string; source?: { media_type: string } }[] }[])[0].content;
   assertEquals(content[0].source?.media_type, 'image/jpeg');
 });
@@ -72,4 +76,50 @@ Deno.test('checks a stored photo and turns it into base64 like the app did', () 
   const b64 = toBase64(jpg);
   assert(b64.startsWith('/9j/'));
   assertEquals(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), jpg);
+});
+
+// What the Anthropic API documents for Claude Sonnet 5.5: each of these returns 400 invalid_request_error.
+function sonnet55Rules(body: Record<string, unknown>): string[] {
+  const errs: string[] = [];
+  const choice = (body.tool_choice as { type?: string } | undefined)?.type;
+  if (choice === 'any' || choice === 'tool') errs.push('tool_choice: type "tool" and "any" are not supported for this model.');
+  const thinking = body.thinking as { type?: string; budget_tokens?: number } | undefined;
+  if (thinking?.type === 'disabled' || thinking?.type === 'enabled') errs.push('thinking type not supported; use between_tools');
+  const effort = (body.output_config as { effort?: string } | undefined)?.effort;
+  if (thinking?.type === 'between_tools' && (effort === 'xhigh' || effort === 'max')) errs.push('between_tools needs effort low, medium or high');
+  for (const k of ['temperature', 'top_p', 'top_k']) if (k in body) errs.push(`${k} is not supported`);
+  const msgs = body.messages as { role: string }[];
+  if (msgs[msgs.length - 1].role === 'assistant') errs.push('prefill is not supported');
+  return errs;
+}
+
+Deno.test('the request is one Claude Sonnet 5.5 accepts', async () => {
+  let errs: string[] = ['not sent'];
+  const fake = (async (_u: string | URL | Request, init?: RequestInit) => {
+    errs = sonnet55Rules(JSON.parse(init!.body as string));
+    if (errs.length) return Response.json({ type: 'error', error: { type: 'invalid_request_error', message: errs.join('; ') } }, { status: 400 });
+    return Response.json({ content: [{ type: 'tool_use', name: 'diagnosis', input: { usable: true, causes: [], first_steps: [], prevent: [], urgent: false, report_to_authorities: false, expert: null, summary: 'سليمة' } }] });
+  }) as typeof fetch;
+  await askModel({ subject: 'plant', image: jpeg }, { apiKey: 'k' }, fake);
+  assertEquals(errs, []);
+});
+
+Deno.test('other models get no Sonnet 5.5 settings', () => {
+  assertEquals(modelOptions('claude-haiku-5-5'), { max_tokens: 4096 });
+  assertEquals(modelOptions('claude-opus-5-5'), { max_tokens: 4096 });
+});
+
+Deno.test('takes the answer from the tool call, or from JSON written as text', () => {
+  const input = { usable: true, causes: [{ name: 'صدأ', likelihood: 50, why: 'بقع' }] };
+  assertEquals(answerOf([{ type: 'text', text: 'سأستخدم الأداة.' }, { type: 'tool_use', name: 'diagnosis', input }]), input);
+  assertEquals(answerOf([{ type: 'text', text: 'الجواب:\n' + JSON.stringify(input) + '\nانتهى' }]), input);
+  assertEquals(answerOf([{ type: 'text', text: 'لا أستطيع رؤية الصورة بوضوح.' }]), null);
+  assertEquals(answerOf([{ type: 'text', text: '{"note": "no causes"}' }]), null);
+  assertEquals(answerOf(undefined), null);
+});
+
+Deno.test('an answer cut off before the diagnosis says so', async () => {
+  const fake = (() => Promise.resolve(Response.json({ content: [{ type: 'thinking', thinking: '...' }], stop_reason: 'max_tokens' }))) as typeof fetch;
+  const e = await askModel({ subject: 'plant', image: jpeg }, { apiKey: 'k' }, fake).catch((x) => x);
+  assertEquals(e.code, 'empty max_tokens');
 });

@@ -38,7 +38,7 @@ Rules:
 - Set report_to_authorities=true and urgent=true when a notifiable or zoonotic disease is plausible: avian influenza, Newcastle disease, foot-and-mouth disease, peste des petits ruminants, sheep pox, lumpy skin disease, anthrax, brucellosis, rabies. Say in first_steps to avoid touching with bare hands and to tell the veterinary directorate.
 - Plants: set expert="agronomist" when the cause is uncertain, the field is large, or spraying is needed.
 - Keep it short: summary one sentence; each list at most 4 items, each item one short sentence.
-- Always answer by calling the tool "diagnosis".`;
+- Always answer by calling the tool "diagnosis" exactly once, with no other text.`;
 }
 
 export function userText(r: DiagnoseRequest) {
@@ -99,16 +99,44 @@ export function clean(raw: unknown, subject: Subject): DiagnosisResult {
 
 export type ModelEnv = { apiKey: string; model?: string; base?: string; waitMs?: number };
 
+/**
+ * Request settings that depend on the model. Claude Sonnet 5.5 rejects a forced tool_choice (400 invalid_request)
+ * and thinks before answering by default, which counts against max_tokens and adds waiting time. So the tool is
+ * offered with the default tool_choice (auto) and the prompt asks for it; on Sonnet 5.5 up-front thinking is off
+ * (between_tools) at medium effort, like the earlier models this prompt was written for.
+ */
+export function modelOptions(model: string): Record<string, unknown> {
+  const opts: Record<string, unknown> = { max_tokens: 4096 };
+  if (/^claude-sonnet-5-5/.test(model)) Object.assign(opts, { thinking: { type: 'between_tools' }, output_config: { effort: 'medium' } });
+  return opts;
+}
+
+type Block = { type: string; name?: string; input?: unknown; text?: string };
+
+/** The answer: the tool call, or (if the model wrote it as text instead) the first JSON object in the text. */
+export function answerOf(content: Block[] | undefined): unknown {
+  const use = content?.find((c) => c.type === 'tool_use' && c.name === TOOL.name);
+  if (use) return use.input;
+  const text = (content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const j = JSON.parse(text.slice(start, end + 1));
+    return j && typeof j === 'object' && Array.isArray((j as { causes?: unknown }).causes) ? j : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function askModel(req: DiagnoseRequest, env: ModelEnv, f: typeof fetch = fetch): Promise<{ result: DiagnosisResult; model: string }> {
   const model = env.model ?? 'claude-sonnet-5-5';
   const r = await postMessages(`${env.base ?? 'https://api.anthropic.com'}/v1/messages`, {
     headers: { 'x-api-key': env.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model,
-      max_tokens: 1200,
+      ...modelOptions(model),
       system: systemPrompt(),
       tools: [TOOL],
-      tool_choice: { type: 'tool', name: TOOL.name },
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.image } },
         { type: 'text', text: userText(req) },
@@ -117,10 +145,10 @@ export async function askModel(req: DiagnoseRequest, env: ModelEnv, f: typeof fe
     timeoutMs: 60_000,
   }, f, env.waitMs);
   if (!r.ok) throw await modelError(r);
-  const j = (await r.json()) as { content?: { type: string; name?: string; input?: unknown }[] };
-  const use = j.content?.find((c) => c.type === 'tool_use' && c.name === TOOL.name);
-  if (!use) throw new ModelError('empty', 'no tool_use in the answer');
-  return { result: clean(use.input, req.subject), model };
+  const j = (await r.json()) as { content?: Block[]; stop_reason?: string };
+  const answer = answerOf(j.content);
+  if (!answer) throw new ModelError(`empty ${j.stop_reason ?? ''}`.trim(), 'no diagnosis in the answer');
+  return { result: clean(answer, req.subject), model };
 }
 
 /** Checks the request from the app before spending money on it. Returns an Arabic reason, or null if fine. */
