@@ -5,8 +5,10 @@ import { askModel, invalid } from './core.ts';
 const env = (k: string) => Deno.env.get(k) ?? '';
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  // every header supabase-js may send (its own list), so a browser's check before the request never blocks it
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const fail = (status: number, code: string, message: string) => reply(status, { error: { code, message } });

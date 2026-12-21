@@ -257,7 +257,7 @@ export type Diagnosis = {
   created_at: string;
 };
 export type DiagnoseInput = Pick<Diagnosis, 'subject' | 'label' | 'note'> & Partial<Pick<Diagnosis, 'land_id' | 'animal_id' | 'house_id'>> & {
-  image: string; // JPEG base64 (no data: prefix), at most about 1600 px
+  image: string; // JPEG base64 (no data: prefix), at most 1280 px; uploaded to Storage first, then only its name is sent
   uri?: string; // local copy, for showing the photo right away
 };
 

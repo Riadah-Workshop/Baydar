@@ -54,7 +54,31 @@ do $$ declare n int; begin
   delete from public.diagnoses; get diagnostics n = row_count; assert n = 0, 'neighbour deletes none';
 end $$;
 
+-- the app uploads the photo into the owner's own folder, then sends the server only its name
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+insert into storage.objects (bucket_id, name) values ('diagnosis-photos', '00000000-0000-0000-0000-0000000000d1/70000000-0000-0000-0000-000000000001.jpg');
+do $$ begin
+  begin
+    insert into storage.objects (bucket_id, name) values ('diagnosis-photos', '00000000-0000-0000-0000-0000000000d2/70000000-0000-0000-0000-000000000002.jpg');
+    raise exception 'FAIL: diagnosis photo uploaded into someone else''s folder';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+do $$ declare n int; begin
+  select count(*) into n from storage.objects where bucket_id = 'diagnosis-photos'; assert n = 0, 'neighbour sees no diagnosis photos';
+end $$;
 select pg_temp.as_db();
+update public.profiles set suspended = true where id = '00000000-0000-0000-0000-0000000000d2';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+do $$ begin
+  begin
+    insert into storage.objects (bucket_id, name) values ('diagnosis-photos', '00000000-0000-0000-0000-0000000000d2/70000000-0000-0000-0000-000000000003.jpg');
+    raise exception 'FAIL: a suspended user uploaded a diagnosis photo';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+select pg_temp.as_db();
+update public.profiles set suspended = false where id = '00000000-0000-0000-0000-0000000000d2';
 update public.app_settings set diagnoses_per_day = 10;
 do $$ begin
   assert not has_table_privilege('anon', 'public.diagnoses', 'select'), 'anon cannot read diagnoses';

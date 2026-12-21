@@ -63,6 +63,32 @@ export async function callFunction(sb: SupabaseClient, name: string, body: Recor
   }
 }
 
+/** Base64 (as the photo picker gives it) to bytes. */
+function fromBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/**
+ * Uploads a diagnosis photo to the owner's private folder and returns its name, or null if it could not be
+ * uploaded (no permission yet on an older server, no signal, or no answer within 40 seconds).
+ */
+export async function uploadDiagnosisPhoto(sb: SupabaseClient, owner: string, image: string, waitMs = 40_000): Promise<string | null> {
+  try {
+    const path = `${owner}/${newId()}.jpg`;
+    const bytes = fromBase64(image);
+    const upload = sb.storage.from('diagnosis-photos').upload(path, bytes.buffer as ArrayBuffer, { contentType: 'image/jpeg', upsert: false });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), waitMs); });
+    const res = await Promise.race([upload, late]).finally(() => clearTimeout(timer));
+    return res && !res.error ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 function toAppError(err: unknown): AppError {
   const e = err as { message?: string; code?: string; status?: number; name?: string; details?: string; hint?: string };
   const msg = (e?.message ?? '').toLowerCase();
@@ -356,10 +382,22 @@ export function createSupabaseBackend(): Backend {
       await run(sb.rpc('register_push_token', { p_token: token, p_platform: platform }));
     },
     async diagnose(input) {
-      const { uri: _uri, ...body } = input;
+      const { uri: _uri, image, ...rest } = input;
       void _uri;
-      const data = await callFunction(sb, 'diagnose', body, 'تعذّر الاتصال بخدمة التشخيص. تأكد من الإنترنت وحاول مرة أخرى.');
-      return { ...(data as Diagnosis), photo_url: input.uri ?? null };
+      // The photo goes to the farmer's own private folder first, and the server gets only its name: a photo
+      // inside the request failed on some phones and browsers ("Load failed"). If the upload is refused
+      // (a server not updated yet), the photo is sent inside the request as before.
+      const owner = await sessionUser();
+      const path = owner ? await uploadDiagnosisPhoto(sb, owner, image) : null;
+      try {
+        const data = await callFunction(sb, 'diagnose', path ? { ...rest, photo_path: path } : { ...rest, image }, 'تعذّر الاتصال بخدمة التشخيص. تأكد من الإنترنت وحاول مرة أخرى.');
+        return { ...(data as Diagnosis), photo_url: input.uri ?? null };
+      } catch (e) {
+        // the server answered with a refusal: the photo is not needed. On a lost connection the answer may
+        // still have been saved with it, so it stays.
+        if (path && (e as AppError).code !== 'network') void sb.storage.from('diagnosis-photos').remove([path]).catch(() => undefined);
+        throw e;
+      }
     },
     async ask(question, spoken) {
       return (await callFunction(sb, 'ask', { question, spoken }, 'تعذّر الاتصال بخدمة الأسئلة. تأكد من الإنترنت وحاول مرة أخرى.')) as Question;

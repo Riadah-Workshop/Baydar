@@ -83,6 +83,6 @@ jobs:
       - name: Frost alerts with a fake forecast and push service
         run: deno test supabase/functions/frost-alerts/core_test.ts
       - name: Photo diagnosis with a fake model
-        run: deno test supabase/functions/diagnose/core_test.ts
+        run: deno test --allow-env supabase/functions/diagnose/core_test.ts supabase/functions/diagnose/handler_test.ts
       - name: Ask Baydar with a fake model
         run: deno test supabase/functions/ask/core_test.ts

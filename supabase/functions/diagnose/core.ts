@@ -124,13 +124,37 @@ export async function askModel(req: DiagnoseRequest, env: ModelEnv, f: typeof fe
 }
 
 /** Checks the request from the app before spending money on it. Returns an Arabic reason, or null if fine. */
+/** The photo's name in Storage: the owner's folder, then a random id (the app makes both). */
+export const PHOTO_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/;
+export const ownPhoto = (path: string, userId: string) => PHOTO_PATH.test(path) && path.startsWith(`${userId.toLowerCase()}/`);
+
+/** The request: the photo's name in Storage (the app uploads it first), or the photo itself (older app builds). */
 export function invalid(body: unknown): string | null {
-  const b = (body ?? {}) as Partial<DiagnoseRequest>;
+  const b = (body ?? {}) as Partial<DiagnoseRequest> & { photo_path?: unknown };
   if (b.subject !== 'plant' && b.subject !== 'animal' && b.subject !== 'poultry') return 'نوع الصورة غير معروف.';
-  if (typeof b.image !== 'string' || b.image.length < 1000) return 'لم تصل الصورة.';
-  if (b.image.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) return 'الصورة كبيرة جداً.';
-  if (!b.image.startsWith('/9j/')) return 'الصورة يجب أن تكون JPEG.';
+  if (b.photo_path != null) {
+    if (typeof b.photo_path !== 'string' || !PHOTO_PATH.test(b.photo_path)) return 'لم تصل الصورة.';
+  } else {
+    if (typeof b.image !== 'string' || b.image.length < 1000) return 'لم تصل الصورة.';
+    if (b.image.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) return 'الصورة كبيرة جداً.';
+    if (!b.image.startsWith('/9j/')) return 'الصورة يجب أن تكون JPEG.';
+  }
   if (b.note != null && (typeof b.note !== 'string' || b.note.length > 500)) return 'الملاحظة طويلة.';
   if (b.label != null && (typeof b.label !== 'string' || b.label.length > 60)) return 'اسم المحصول طويل.';
   return null;
+}
+
+/** A photo read back from Storage: a JPEG of a sensible size, or the reason it cannot be used. */
+export function photoProblem(bytes: Uint8Array): string | null {
+  if (bytes.length < 750) return 'لم تصل الصورة. حاول مرة أخرى.';
+  if (bytes.length > MAX_IMAGE_BYTES) return 'الصورة كبيرة جداً.';
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return 'الصورة يجب أن تكون JPEG.';
+  return null;
+}
+
+/** Bytes to base64 in slices (one huge String.fromCharCode call would overflow the stack). */
+export function toBase64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
