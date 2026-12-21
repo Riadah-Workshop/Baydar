@@ -11,7 +11,7 @@ const cors = {
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const fail = (status: number, code: string, message: string) => reply(status, { error: { code, message } });
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return fail(405, 'method', 'POST only');
   const url = env('SUPABASE_URL'), service = env('SUPABASE_SERVICE_ROLE_KEY'), key = env('ANTHROPIC_API_KEY');
@@ -48,7 +48,9 @@ Deno.serve(async (req) => {
   // keep the photo privately in the owner's folder, then the answer
   const id = crypto.randomUUID();
   const path = `${userId}/${id}.jpg`;
-  const bytes = Uint8Array.from(atob(body.image), (c) => c.charCodeAt(0));
+  const bin = atob(body.image);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const up = await fetch(`${url}/storage/v1/object/diagnosis-photos/${path}`, { method: 'POST', headers: { ...admin, 'Content-Type': 'image/jpeg' }, body: bytes });
   const row = {
     id, owner_id: userId, subject: body.subject, label: body.label ?? null, note: body.note ?? null,
@@ -63,4 +65,17 @@ Deno.serve(async (req) => {
   }
   console.log('diagnose ok', body.subject); // no photo, note or user id in the logs
   return reply(200, ((await ins.json()) as unknown[])[0]);
+}
+
+// Any unexpected failure still answers in the app's shape, so the farmer sees a clear message, not "no connection".
+Deno.serve(async (req) => {
+  const t0 = Date.now();
+  try {
+    const res = await handle(req);
+    if (res.status >= 500) console.error('diagnose: failed', res.status, Date.now() - t0, 'ms');
+    return res;
+  } catch (e) {
+    console.error('diagnose: crashed', (e as Error).name, (e as Error).message, Date.now() - t0, 'ms');
+    return fail(500, 'server', 'حدث خطأ في الخادم. حاول بعد قليل.');
+  }
 });
