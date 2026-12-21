@@ -3,6 +3,7 @@
 // The app uploads the photo to the owner's private folder first and sends only its name (photo_path);
 // older app builds send the photo itself (image), which still works.
 import { adminHeaders, serverKey } from '../_shared/keys.ts';
+import { modelCode } from '../_shared/model.ts';
 import { askModel, invalid, ownPhoto, photoProblem, toBase64, type DiagnoseRequest } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -77,8 +78,9 @@ async function handle(req: Request): Promise<Response> {
   try {
     answer = await askModel({ subject: body.subject, label: body.label, note: body.note, image, governorate: profile.governorate ?? null }, { apiKey: key, model: env('DIAGNOSIS_MODEL') || undefined });
   } catch (e) {
-    console.error('diagnose: model failed', (e as Error).message);
-    return fail(502, 'model', 'تعذّر التشخيص الآن. حاول بعد قليل.');
+    const code = modelCode(e);
+    console.error('diagnose: model failed', code, (e as Error).message);
+    return fail(502, 'model', `تعذّر التشخيص الآن. حاول بعد قليل. (model ${code})`);
   }
 
   // keep the photo privately in the owner's folder (already there when the app uploaded it), then the answer

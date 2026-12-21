@@ -1,4 +1,5 @@
 // Photo diagnosis core: prompt, answer shape, and the call to the vision model (fetch injected for tests).
+import { ModelError, modelError, postMessages } from '../_shared/model.ts';
 
 export type Subject = 'plant' | 'animal' | 'poultry';
 export type DiagnoseRequest = {
@@ -96,12 +97,11 @@ export function clean(raw: unknown, subject: Subject): DiagnosisResult {
   };
 }
 
-export type ModelEnv = { apiKey: string; model?: string; base?: string };
+export type ModelEnv = { apiKey: string; model?: string; base?: string; waitMs?: number };
 
 export async function askModel(req: DiagnoseRequest, env: ModelEnv, f: typeof fetch = fetch): Promise<{ result: DiagnosisResult; model: string }> {
   const model = env.model ?? 'claude-sonnet-5-5';
-  const r = await f(`${env.base ?? 'https://api.anthropic.com'}/v1/messages`, {
-    method: 'POST',
+  const r = await postMessages(`${env.base ?? 'https://api.anthropic.com'}/v1/messages`, {
     headers: { 'x-api-key': env.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model,
@@ -114,12 +114,12 @@ export async function askModel(req: DiagnoseRequest, env: ModelEnv, f: typeof fe
         { type: 'text', text: userText(req) },
       ] }],
     }),
-    signal: AbortSignal.timeout(45_000),
-  });
-  if (!r.ok) throw new Error(`model ${r.status}`);
+    timeoutMs: 60_000,
+  }, f, env.waitMs);
+  if (!r.ok) throw await modelError(r);
   const j = (await r.json()) as { content?: { type: string; name?: string; input?: unknown }[] };
   const use = j.content?.find((c) => c.type === 'tool_use' && c.name === TOOL.name);
-  if (!use) throw new Error('no answer');
+  if (!use) throw new ModelError('empty', 'no tool_use in the answer');
   return { result: clean(use.input, req.subject), model };
 }
 
