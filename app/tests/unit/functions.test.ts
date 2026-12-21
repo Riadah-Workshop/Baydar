@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' }, I18nManager: { isRTL: true } }));
 vi.mock('expo-secure-store', () => ({}));
-const { callFunction } = await import('../../src/lib/api/supabaseBackend');
+const { callFunction, uploadDiagnosisPhoto } = await import('../../src/lib/api/supabaseBackend');
 
 const http = (status: number, body: string) => ({ name: 'FunctionsHttpError', message: 'x', context: new Response(body, { status }) });
 function fakeSb(results: { data?: unknown; error?: unknown }[], refreshed = true) {
@@ -42,5 +42,31 @@ describe('calling the photo and question services', () => {
     expect(once.invoke).toHaveBeenCalledTimes(2);
     const twice = fakeSb([1, 2].map(() => ({ error: { name: 'FunctionsFetchError', message: 'x', context: new TypeError('The request timed out.') } })));
     await expect(run(twice.sb)).rejects.toMatchObject({ code: 'network', message: 'تعذّر الاتصال. (The request timed out.)' });
+  });
+});
+
+describe('sending a diagnosis photo', () => {
+  const owner = '00000000-0000-4000-8000-0000000000d1';
+  const jpeg = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0) + 'x'.repeat(2000));
+  function storageSb(answer: () => Promise<{ error: unknown }>) {
+    const upload = vi.fn(answer);
+    return { sb: { storage: { from: () => ({ upload }) } } as never, upload };
+  }
+  it('uploads into the owner folder and returns the name for the server', async () => {
+    const { sb, upload } = storageSb(async () => ({ error: null }));
+    const path = await uploadDiagnosisPhoto(sb, owner, jpeg);
+    expect(path).toMatch(new RegExp(`^${owner}/[0-9a-f-]{36}\\.jpg$`));
+    const [name, bytes, opts] = upload.mock.calls[0] as unknown as [string, ArrayBuffer, { contentType: string }];
+    expect(name).toBe(path);
+    expect(new Uint8Array(bytes).slice(0, 3)).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+    expect(opts.contentType).toBe('image/jpeg');
+  });
+  it('gives up quietly when the upload is refused or never answers, so the photo is sent the old way', async () => {
+    const refused = storageSb(async () => ({ error: { message: 'new row violates row-level security policy' } }));
+    await expect(uploadDiagnosisPhoto(refused.sb, owner, jpeg)).resolves.toBeNull();
+    const stuck = storageSb(() => new Promise(() => undefined));
+    await expect(uploadDiagnosisPhoto(stuck.sb, owner, jpeg, 20)).resolves.toBeNull();
+    const broken = storageSb(async () => { throw new TypeError('Load failed'); });
+    await expect(uploadDiagnosisPhoto(broken.sb, owner, jpeg)).resolves.toBeNull();
   });
 });

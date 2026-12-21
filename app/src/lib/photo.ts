@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 export type Photo = { uri: string; base64: string; width: number; height: number };
-const MAX = 1568; // the vision model reads at most this many pixels on the long side
+const MAX = 1280; // enough detail for the model to see spots and pests, and a small file on a weak signal
 
 /** Take or choose a photo and shrink it to a small JPEG (fast to send on a weak signal). Null if cancelled. */
 export async function getPhoto(from: 'camera' | 'library'): Promise<Photo | null> {
@@ -22,8 +22,8 @@ export async function getPhoto(from: 'camera' | 'library'): Promise<Photo | null
   if (Math.max(w, h) > MAX) ctx.resize(w >= h ? { width: MAX, height: null } : { width: null, height: MAX });
   const ref = await ctx.renderAsync();
   let img = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-  // keep the upload small on a weak signal: about 1 MB at most
-  if ((img.base64?.length ?? 0) > 1_400_000) img = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.5, base64: true });
+  // keep the upload small on a weak signal: about 500 KB at most
+  if ((img.base64?.length ?? 0) > 700_000) img = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.5, base64: true });
   const base64 = (img.base64 ?? '').replace(/^data:image\/\w+;base64,/, '');
   return { uri: img.uri, base64, width: img.width, height: img.height };
 }

@@ -1,0 +1,91 @@
+// The whole diagnose function with the database, Storage and the model faked: the stored-photo path and the older inline path.
+// Run: deno test --allow-env supabase/functions/diagnose/handler_test.ts
+import { assert, assertEquals } from 'jsr:@std/assert@1';
+
+const ME = '00000000-0000-4000-8000-0000000000d1';
+const PHOTO = `${ME}/7a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jpg`;
+const jpg = new Uint8Array(50_000).map((_, i) => (i * 13) & 255);
+jpg.set([0xff, 0xd8, 0xff], 0);
+
+Deno.env.set('SUPABASE_URL', 'https://db.test');
+Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service');
+Deno.env.set('ANTHROPIC_API_KEY', 'model-key');
+
+type Call = { url: string; method: string; body?: unknown };
+let calls: Call[] = [];
+let quota = 5;
+let stored = true;
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const url = String(input), method = init?.method ?? 'GET';
+  calls.push({ url, method, body: init?.body });
+  if (url.endsWith('/auth/v1/user')) return Response.json({ id: ME });
+  if (url.includes('/rest/v1/profiles')) return Response.json([{ suspended: false, governorate: 'درعا' }]);
+  if (url.endsWith('/rpc/diagnosis_quota_left')) return Response.json(quota);
+  if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'GET') return stored ? new Response(jpg) : new Response('not found', { status: 400 });
+  if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'POST') return Response.json({ Key: 'x' });
+  if (url.includes('api.anthropic.com')) {
+    return Response.json({ content: [{ type: 'tool_use', name: 'diagnosis', input: { usable: true, causes: [{ name: 'البياض الدقيقي', likelihood: 60, why: 'غبار أبيض' }], first_steps: ['أزل الأوراق'], prevent: [], urgent: false, report_to_authorities: false, expert: null, summary: 'فطر' } }] });
+  }
+  if (url.endsWith('/rest/v1/diagnoses')) return Response.json([{ ...JSON.parse(init!.body as string) }], { status: 201 });
+  return new Response('unexpected ' + url, { status: 500 });
+}) as typeof fetch;
+
+let handler: (req: Request) => Promise<Response> = () => Promise.reject(new Error('not served'));
+(Deno as unknown as { serve: (h: typeof handler) => void }).serve = (h) => { handler = h; };
+await import('./index.ts');
+
+const post = (body: unknown) => handler(new Request('https://fn.test/diagnose', {
+  method: 'POST', headers: { Authorization: 'Bearer user-token', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+}));
+const reset = () => { calls = []; quota = 5; stored = true; };
+
+Deno.test('a photo stored by the app: read back, sent to the model as base64, kept under the same name', async () => {
+  reset();
+  const r = await post({ subject: 'plant', label: 'القمح', photo_path: PHOTO });
+  assertEquals(r.status, 200);
+  const row = await r.json();
+  assertEquals(row.photo_path, PHOTO);
+  assertEquals(row.result.causes[0].name, 'البياض الدقيقي');
+  const model = calls.find((c) => c.url.includes('anthropic'))!;
+  const sent = JSON.parse(model.body as string);
+  assert(sent.messages[0].content[0].source.data.startsWith('/9j/'), 'the stored photo reached the model');
+  assert(!calls.some((c) => c.method === 'POST' && c.url.includes('/storage/')), 'not uploaded a second time');
+  assertEquals(r.headers.get('Access-Control-Allow-Origin'), '*');
+});
+
+Deno.test('someone else\'s photo is refused before any cost', async () => {
+  reset();
+  const r = await post({ subject: 'plant', photo_path: `00000000-0000-4000-8000-0000000000d2/7a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jpg` });
+  assertEquals(r.status, 403);
+  assert(!calls.some((c) => c.url.includes('anthropic') || c.url.includes('/storage/')));
+});
+
+Deno.test('a photo that did not arrive in Storage gets a clear message', async () => {
+  reset(); stored = false;
+  const r = await post({ subject: 'animal', photo_path: PHOTO });
+  assertEquals(r.status, 400);
+  assertEquals((await r.json()).error.code, 'invalid');
+  assert(!calls.some((c) => c.url.includes('anthropic')));
+});
+
+Deno.test('older app builds still send the photo itself', async () => {
+  reset();
+  let s = ''; for (const b of jpg) s += String.fromCharCode(b);
+  const r = await post({ subject: 'plant', image: btoa(s) });
+  assertEquals(r.status, 200);
+  assert((await r.json()).photo_path.startsWith(`${ME}/`));
+  assert(calls.some((c) => c.method === 'POST' && c.url.includes('/storage/')), 'kept in the owner folder');
+});
+
+Deno.test('the daily limit answers before the photo is read', async () => {
+  reset(); quota = 0;
+  const r = await post({ subject: 'plant', photo_path: PHOTO });
+  assertEquals(r.status, 429);
+  assert(!calls.some((c) => c.url.includes('/storage/') || c.url.includes('anthropic')));
+});
+
+Deno.test('the browser check before the request allows every header supabase-js may send', async () => {
+  const r = await handler(new Request('https://fn.test/diagnose', { method: 'OPTIONS' }));
+  const allowed = r.headers.get('Access-Control-Allow-Headers') ?? '';
+  for (const h of ['authorization', 'apikey', 'content-type', 'x-client-info', 'x-retry-count', 'traceparent']) assert(allowed.includes(h), h);
+});

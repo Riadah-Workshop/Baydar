@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { askModel, clean, invalid, userText } from './core.ts';
+import { askModel, clean, invalid, ownPhoto, photoProblem, toBase64, userText } from './core.ts';
 
 const jpeg = '/9j/' + 'A'.repeat(2000);
 
@@ -47,4 +47,29 @@ Deno.test('calls the model with the photo and a forced tool answer', async () =>
   assertEquals((sent.tool_choice as { name: string }).name, 'diagnosis');
   const content = (sent.messages as { content: { type: string; source?: { media_type: string } }[] }[])[0].content;
   assertEquals(content[0].source?.media_type, 'image/jpeg');
+});
+
+Deno.test('accepts the name of a photo the app stored, only in the owner folder', () => {
+  const me = '00000000-0000-4000-8000-0000000000d1';
+  const path = `${me}/7a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jpg`;
+  assertEquals(invalid({ subject: 'plant', photo_path: path }), null);
+  assert(invalid({ subject: 'plant', photo_path: '../../etc/passwd' }));
+  assert(invalid({ subject: 'plant', photo_path: `${me}/x.png` }));
+  assert(invalid({ subject: 'plant', photo_path: 42 }));
+  assert(invalid({ subject: 'plant' }), 'no photo at all');
+  assert(ownPhoto(path, me));
+  assert(!ownPhoto(path, '00000000-0000-4000-8000-0000000000d2'), 'someone else\'s photo');
+});
+
+Deno.test('checks a stored photo and turns it into base64 like the app did', () => {
+  const jpg = new Uint8Array(100_000).map((_, i) => (i * 7) & 255);
+  jpg.set([0xff, 0xd8, 0xff], 0);
+  assertEquals(photoProblem(jpg), null);
+  assert(photoProblem(new Uint8Array(100)), 'too small');
+  assert(photoProblem(new Uint8Array(5 * 1024 * 1024).fill(0xff)), 'too big');
+  const png = jpg.slice(); png.set([0x89, 0x50, 0x4e], 0);
+  assert(photoProblem(png), 'not a JPEG');
+  const b64 = toBase64(jpg);
+  assert(b64.startsWith('/9j/'));
+  assertEquals(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), jpg);
 });
