@@ -2,6 +2,7 @@
 // Secrets: ANTHROPIC_API_KEY (required), DIAGNOSIS_MODEL (optional). Daily limit: app_settings.diagnoses_per_day.
 // The app uploads the photo to the owner's private folder first and sends only its name (photo_path);
 // older app builds send the photo itself (image), which still works.
+import { adminHeaders, serverKey } from '../_shared/keys.ts';
 import { askModel, invalid, ownPhoto, photoProblem, toBase64, type DiagnoseRequest } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -24,9 +25,15 @@ async function handle(req: Request): Promise<Response> {
   let body: Body;
   try { body = await req.json(); } catch { return fail(400, 'invalid', 'الطلب غير صحيح.'); }
 
-  const url = env('SUPABASE_URL'), service = env('SUPABASE_SERVICE_ROLE_KEY'), key = env('ANTHROPIC_API_KEY');
+  const url = env('SUPABASE_URL'), service = serverKey(), key = env('ANTHROPIC_API_KEY');
   if (!key) return fail(503, 'not_configured', 'خدمة التشخيص غير مفعّلة بعد.');
-  const admin = { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' };
+  if (!service) return fail(503, 'not_configured', 'خدمة التشخيص غير مفعّلة بعد. (key)');
+  const admin = adminHeaders(service);
+  // each failed step says which one in brackets, so a farmer's screenshot tells us where it stopped
+  const broke = (step: string, status: number) => {
+    console.error('diagnose: step failed', step, status);
+    return fail(500, 'server', `تعذّر التشخيص الآن. حاول بعد قليل. (${step} ${status})`);
+  };
 
   // who is asking (the platform already checked the token is valid)
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -36,22 +43,28 @@ async function handle(req: Request): Promise<Response> {
   if (!userId) return fail(401, 'no_session', 'انتهت الجلسة. سجّل الدخول مرة أخرى.');
 
   const pr = await fetch(`${url}/rest/v1/profiles?id=eq.${userId}&select=suspended,governorate`, { headers: admin });
+  if (!pr.ok) return broke('profile', pr.status);
   const profile = ((await pr.json()) as { suspended?: boolean; governorate?: string | null }[])[0];
-  if (!profile || profile.suspended) return fail(403, 'forbidden', 'لا تملك صلاحية لهذا الإجراء.');
+  if (!profile) return fail(403, 'forbidden', 'لم نجد حسابك. سجّل الخروج ثم الدخول مرة أخرى.');
+  if (profile.suspended) return fail(403, 'forbidden', 'حسابك موقوف. تواصل مع إدارة بيدر.');
 
   const bad = invalid(body);
   if (bad) return fail(400, 'invalid', bad);
   const stored = typeof body.photo_path === 'string' ? body.photo_path : null;
-  if (stored && !ownPhoto(stored, userId)) return fail(403, 'forbidden', 'لا تملك صلاحية لهذا الإجراء.');
+  if (stored && !ownPhoto(stored, userId)) return fail(403, 'forbidden', 'الصورة ليست من حسابك. صوّرها من جديد.');
 
   const q = await fetch(`${url}/rest/v1/rpc/diagnosis_quota_left`, { method: 'POST', headers: admin, body: JSON.stringify({ p_user: userId }) });
+  if (!q.ok) return broke('quota', q.status);
   if ((await q.json()) <= 0) return fail(429, 'quota', 'وصلت إلى حد الصور اليومي. حاول غداً، أو اطلب مختصاً من «طلباتي».');
 
   // the photo: read back from the owner's folder, or as sent by an older app
   let image: string;
   if (stored) {
-    const got = await fetch(`${url}/storage/v1/object/diagnosis-photos/${stored}`, { headers: { apikey: service, Authorization: `Bearer ${service}` } });
-    if (!got.ok) return fail(400, 'invalid', 'لم تصل الصورة. حاول مرة أخرى.');
+    const got = await fetch(`${url}/storage/v1/object/diagnosis-photos/${stored}`, { headers: adminHeaders(service, false) });
+    if (!got.ok) {
+      console.error('diagnose: step failed', 'photo', got.status);
+      return fail(400, 'invalid', `لم تصل الصورة. حاول مرة أخرى. (photo ${got.status})`);
+    }
     const bytes = new Uint8Array(await got.arrayBuffer());
     const problem = photoProblem(bytes);
     if (problem) return fail(400, 'invalid', problem);
@@ -75,7 +88,7 @@ async function handle(req: Request): Promise<Response> {
     const bin = atob(image);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const up = await fetch(`${url}/storage/v1/object/diagnosis-photos/${path}`, { method: 'POST', headers: { ...admin, 'Content-Type': 'image/jpeg' }, body: bytes });
+    const up = await fetch(`${url}/storage/v1/object/diagnosis-photos/${path}`, { method: 'POST', headers: { ...adminHeaders(service, false), 'Content-Type': 'image/jpeg' }, body: bytes });
     photoPath = up.ok ? path : null;
   }
   const row = {
@@ -86,8 +99,8 @@ async function handle(req: Request): Promise<Response> {
   const ins = await fetch(`${url}/rest/v1/diagnoses`, { method: 'POST', headers: { ...admin, Prefer: 'return=representation' }, body: JSON.stringify(row) });
   if (!ins.ok) {
     // a field, animal or house id that is not the user's own fails here (the trigger checks it)
-    console.error('diagnose: save failed', ins.status);
-    return fail(400, 'invalid', 'تعذّر حفظ التشخيص.');
+    console.error('diagnose: step failed', 'save', ins.status);
+    return fail(ins.status === 403 || ins.status === 400 ? 400 : 500, 'invalid', `تعذّر حفظ التشخيص. (save ${ins.status})`);
   }
   console.log('diagnose ok', body.subject, stored ? 'stored' : 'inline'); // no photo, note or user id in the logs
   return reply(200, ((await ins.json()) as unknown[])[0]);

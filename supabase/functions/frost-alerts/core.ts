@@ -1,5 +1,6 @@
 // Frost alerts: once each afternoon, warn farmers whose field (or governorate) may freeze tonight.
 // Pure logic with an injected fetch, so it can be tested without the network.
+import { adminHeaders } from '../_shared/keys.ts';
 
 export type Target = { user_id: string; token: string; place: string | null; latitude: number | null; longitude: number | null; governorate: string | null; country?: string | null };
 export type FrostEnv = {
@@ -66,7 +67,7 @@ const json = (r: Response) => r.json().catch(() => null);
 
 export async function runFrost(env: FrostEnv, f: Fetch = fetch, now = new Date()) {
   const threshold = env.thresholdC ?? 1;
-  const auth = { apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}`, 'Content-Type': 'application/json' };
+  const auth = adminHeaders(env.serviceKey);
   const tr = await f(`${env.supabaseUrl}/rest/v1/rpc/frost_targets`, { method: 'POST', headers: auth, body: '{}' });
   if (!tr.ok) throw new Error(`frost_targets failed: ${tr.status}`);
   const points = groupPoints(((await json(tr)) ?? []) as Target[]);

@@ -80,6 +80,8 @@ jobs:
         run: deno test --allow-net --allow-env --allow-run --allow-read supabase/functions/send-otp/hook_test.ts
         env:
           NO_PROXY: 127.0.0.1,localhost
+      - name: Server key headers
+        run: deno test supabase/functions/_shared/keys_test.ts
       - name: Frost alerts with a fake forecast and push service
         run: deno test supabase/functions/frost-alerts/core_test.ts
       - name: Photo diagnosis with a fake model

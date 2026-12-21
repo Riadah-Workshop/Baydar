@@ -2,6 +2,7 @@
 // Deploy:  npx supabase functions deploy send-otp --no-verify-jwt
 // Then:    Dashboard → Authentication → Hooks → Send SMS → HTTPS → this function's URL (see README).
 import { Webhook } from 'npm:standardwebhooks@1.0.0';
+import { adminHeaders, serverKey } from '../_shared/keys.ts';
 import { type Channel, deliver, phoneHash, type OtpEnv } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? undefined;
@@ -22,12 +23,12 @@ const fail = (status: number, message: string) =>
 
 /** Ask the database which channel to use (WhatsApp first, SMS on a quick resend). WhatsApp if it cannot answer. */
 async function nextChannel(hash: string): Promise<Channel> {
-  const url = env('SUPABASE_URL'), key = env('SUPABASE_SERVICE_ROLE_KEY');
+  const url = env('SUPABASE_URL'), key = serverKey();
   if (!url || !key) return 'whatsapp';
   try {
     const r = await fetch(`${url}/rest/v1/rpc/otp_next_channel`, {
       method: 'POST',
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: adminHeaders(key),
       body: JSON.stringify({ p_phone_hash: hash }),
       signal: AbortSignal.timeout(800),
     });
