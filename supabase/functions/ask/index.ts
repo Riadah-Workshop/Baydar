@@ -1,6 +1,7 @@
 // Ask Baydar. Deploy: npx supabase functions deploy ask   (uses the same ANTHROPIC_API_KEY secret as diagnose)
 // Optional: ASK_MODEL. Daily limit: app_settings.questions_per_day.
 import { adminHeaders, serverKey } from '../_shared/keys.ts';
+import { modelCode } from '../_shared/model.ts';
 import { askModel, invalid } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -51,8 +52,9 @@ async function handle(req: Request): Promise<Response> {
     out = await askModel(body.question, { country: p.country, governorate: p.governorate, farms: p.farms, livestock: p.raises_livestock, poultry: p.keeps_poultry },
       { apiKey: key, model: env('ASK_MODEL') || undefined });
   } catch (e) {
-    console.error('ask: model failed', (e as Error).message);
-    return fail(502, 'model', 'تعذّر الجواب الآن. حاول بعد قليل.');
+    const code = modelCode(e);
+    console.error('ask: model failed', code, (e as Error).message);
+    return fail(502, 'model', `تعذّر الجواب الآن. حاول بعد قليل. (model ${code})`);
   }
   const ins = await fetch(`${url}/rest/v1/questions`, {
     method: 'POST', headers: { ...admin, Prefer: 'return=representation' },

@@ -17,6 +17,7 @@ let calls: Call[] = [];
 let quota = 5;
 let stored = true;
 let profileStatus = 200;
+let modelAnswer: (() => Response) | null = null;
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input), method = init?.method ?? 'GET';
   calls.push({ url, method, body: init?.body, headers: new Headers(init?.headers) });
@@ -28,6 +29,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'GET') return stored ? new Response(jpg) : new Response('not found', { status: 400 });
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'POST') return Response.json({ Key: 'x' });
   if (url.includes('api.anthropic.com')) {
+    if (modelAnswer) return modelAnswer();
     return Response.json({ content: [{ type: 'tool_use', name: 'diagnosis', input: { usable: true, causes: [{ name: 'البياض الدقيقي', likelihood: 60, why: 'غبار أبيض' }], first_steps: ['أزل الأوراق'], prevent: [], urgent: false, report_to_authorities: false, expert: null, summary: 'فطر' } }] });
   }
   if (url.endsWith('/rest/v1/diagnoses')) return Response.json([{ ...JSON.parse(init!.body as string) }], { status: 201 });
@@ -41,7 +43,7 @@ await import('./index.ts');
 const post = (body: unknown) => handler(new Request('https://fn.test/diagnose', {
   method: 'POST', headers: { Authorization: 'Bearer user-token', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 }));
-const reset = () => { calls = []; quota = 5; stored = true; profileStatus = 200; };
+const reset = () => { calls = []; quota = 5; stored = true; profileStatus = 200; modelAnswer = null; };
 
 Deno.test('a photo stored by the app: read back, sent to the model as base64, kept under the same name', async () => {
   reset();
@@ -114,4 +116,18 @@ Deno.test('a failed step is named in the message instead of "no permission"', as
   const msg = (await r.json()).error.message as string;
   assert(msg.includes('(profile 401)'), msg);
   assert(!calls.some((c) => c.url.includes('anthropic')));
+});
+
+Deno.test('a failed model answer says why: wrong key, empty balance, wrong model name', async () => {
+  for (const [status, type, message, code] of [
+    [401, 'authentication_error', 'invalid x-api-key', '(model 401 authentication)'],
+    [400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.', '(model 400 credit)'],
+    [404, 'not_found_error', 'model: claude-x', '(model 404 not_found)'],
+  ] as const) {
+    reset(); modelAnswer = () => Response.json({ type: 'error', error: { type, message } }, { status });
+    const r = await post({ subject: 'plant', photo_path: PHOTO });
+    assertEquals(r.status, 502);
+    const msg = (await r.json()).error.message as string;
+    assert(msg.includes(code), msg);
+  }
 });
