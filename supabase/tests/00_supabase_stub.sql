@@ -28,8 +28,13 @@ grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
 grant execute on function storage.foldername(text) to authenticated;
 
--- Like Supabase: objects created in "public" are granted to anon and authenticated by default.
--- The migrations must take back what anon should not have; 40_anon_tests.sql checks it.
+-- Like Supabase since 2026 ("Automatically expose new tables" off, the default for new projects):
+-- tables and sequences created in "public" are NOT granted to anon, authenticated or service_role.
+-- Every grant the app and the server functions need must be in the migrations.
+-- Functions are still executable by everyone (Postgres's own default); the migrations revoke where needed.
+-- Set BAYDAR_OLD_GRANTS=1 in psql (-v) to test the older behaviour instead.
+\if :{?BAYDAR_OLD_GRANTS}
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+\endif
