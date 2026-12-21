@@ -23,6 +23,46 @@ const newId = () => {
   });
 };
 
+/**
+ * Calls an Edge Function and turns every failure into a clear Arabic message with a short code, so a farmer's
+ * screenshot tells us what happened: our own { error: { code, message } } answers, the platform's answers
+ * (expired session, the function out of time or memory, too large), and a real lost connection.
+ * A dropped connection is tried once more; the answer can take up to a minute (the model reads the photo).
+ */
+export async function callFunction(sb: SupabaseClient, name: string, body: Record<string, unknown>, offlineText: string): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await sb.functions.invoke(name, { body, timeout: 90_000 });
+    if (!error) return data;
+    const kind = (error as { name?: string }).name;
+    const ctx = (error as { context?: Response }).context;
+    if (kind === 'FunctionsHttpError' && ctx && typeof ctx.status === 'number') {
+      const status = ctx.status;
+      const text = await ctx.text().catch(() => '');
+      let j: { error?: { code?: string; message?: string }; code?: string | number; message?: string; msg?: string } | null = null;
+      try { j = JSON.parse(text); } catch { /* not JSON */ }
+      if (j?.error?.message) throw new AppError(j.error.message, j.error.code ?? 'unknown');
+      const code = String(j?.code ?? status);
+      if (status === 401) {
+        // the platform refused the session token (expired or from an old key): refresh once and retry
+        if (attempt === 0 && (await sb.auth.refreshSession()).data.session) continue;
+        throw new AppError('انتهت الجلسة. سجّل الخروج ثم الدخول مرة أخرى.', 'no_session');
+      }
+      if (status === 413) throw new AppError('الصورة كبيرة جداً. صوّر من مسافة أقرب أو اختر صورة أصغر.', 'invalid');
+      if (status === 546 || code.includes('WORKER')) throw new AppError(`الخادم مشغول الآن. حاول بعد دقيقة. (${code})`, 'unavailable');
+      if (status === 504 || status === 408) throw new AppError(`تأخر الرد. حاول مرة أخرى. (${status})`, 'unavailable');
+      throw new AppError(`تعذّر الآن. حاول بعد قليل. (رمز ${code})`, 'unknown');
+    }
+    if (kind === 'FunctionsRelayError') {
+      if (attempt === 0) continue;
+      throw new AppError('الخدمة متوقفة مؤقتاً على الخادم. حاول بعد قليل. (relay)', 'unavailable');
+    }
+    // FunctionsFetchError: the request did not get an answer (no signal, timeout, or the connection dropped)
+    if (attempt === 0) continue;
+    const why = String((ctx as unknown as { message?: string } | undefined)?.message ?? (error as Error).message ?? '').slice(0, 60);
+    throw new AppError(why ? `${offlineText} (${why})` : offlineText, 'network');
+  }
+}
+
 function toAppError(err: unknown): AppError {
   const e = err as { message?: string; code?: string; status?: number; name?: string; details?: string; hint?: string };
   const msg = (e?.message ?? '').toLowerCase();
@@ -318,26 +358,11 @@ export function createSupabaseBackend(): Backend {
     async diagnose(input) {
       const { uri: _uri, ...body } = input;
       void _uri;
-      const { data, error } = await sb.functions.invoke('diagnose', { body });
-      if (error) {
-        // The function answers { error: { code, message } } in Arabic; a missing answer means no connection.
-        const ctx = (error as { context?: Response }).context;
-        const j = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
-        if (j?.error?.message) throw new AppError(j.error.message, j.error.code ?? 'unknown');
-        throw new AppError('تعذّر الاتصال. التشخيص يحتاج إنترنت.', 'network');
-      }
-      const d = data as Diagnosis;
-      return { ...d, photo_url: input.uri ?? null };
+      const data = await callFunction(sb, 'diagnose', body, 'تعذّر الاتصال بخدمة التشخيص. تأكد من الإنترنت وحاول مرة أخرى.');
+      return { ...(data as Diagnosis), photo_url: input.uri ?? null };
     },
     async ask(question, spoken) {
-      const { data, error } = await sb.functions.invoke('ask', { body: { question, spoken } });
-      if (error) {
-        const ctx = (error as { context?: Response }).context;
-        const j = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
-        if (j?.error?.message) throw new AppError(j.error.message, j.error.code ?? 'unknown');
-        throw new AppError('تعذّر الاتصال. الأسئلة تحتاج إنترنت.', 'network');
-      }
-      return data as Question;
+      return (await callFunction(sb, 'ask', { question, spoken }, 'تعذّر الاتصال بخدمة الأسئلة. تأكد من الإنترنت وحاول مرة أخرى.')) as Question;
     },
     async listQuestions() {
       const id = await uid();
