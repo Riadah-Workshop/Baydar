@@ -1,5 +1,6 @@
 // Daily frost alert. Deploy: npx supabase functions deploy frost-alerts --no-verify-jwt
 // Then schedule it (README): Integrations → Cron → every day 15:00 UTC (18:00 Syria) → this URL with header x-cron-secret.
+import { serverKey } from '../_shared/keys.ts';
 import { runFrost } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -20,7 +21,7 @@ Deno.serve(async (req) => {
   try {
     const result = await runFrost({
       supabaseUrl: env('SUPABASE_URL'),
-      serviceKey: env('SUPABASE_SERVICE_ROLE_KEY'),
+      serviceKey: serverKey(),
       expoAccessToken: env('EXPO_ACCESS_TOKEN') || undefined,
       thresholdC: env('FROST_THRESHOLD_C') ? Number(env('FROST_THRESHOLD_C')) : undefined,
     });

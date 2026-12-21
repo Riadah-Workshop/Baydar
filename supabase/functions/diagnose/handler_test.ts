@@ -8,18 +8,22 @@ const jpg = new Uint8Array(50_000).map((_, i) => (i * 13) & 255);
 jpg.set([0xff, 0xd8, 0xff], 0);
 
 Deno.env.set('SUPABASE_URL', 'https://db.test');
-Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service');
+Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'eyJold.service.key');
+Deno.env.set('SUPABASE_SECRET_KEYS', JSON.stringify({ default: 'sb_secret_test' }));
 Deno.env.set('ANTHROPIC_API_KEY', 'model-key');
 
-type Call = { url: string; method: string; body?: unknown };
+type Call = { url: string; method: string; body?: unknown; headers: Headers };
 let calls: Call[] = [];
 let quota = 5;
 let stored = true;
+let profileStatus = 200;
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input), method = init?.method ?? 'GET';
-  calls.push({ url, method, body: init?.body });
+  calls.push({ url, method, body: init?.body, headers: new Headers(init?.headers) });
   if (url.endsWith('/auth/v1/user')) return Response.json({ id: ME });
-  if (url.includes('/rest/v1/profiles')) return Response.json([{ suspended: false, governorate: 'درعا' }]);
+  if (url.includes('/rest/v1/profiles')) {
+    return profileStatus === 200 ? Response.json([{ suspended: false, governorate: 'درعا' }]) : Response.json({ code: 'PGRST301', message: 'Expected 3 parts in JWT; got 1' }, { status: profileStatus });
+  }
   if (url.endsWith('/rpc/diagnosis_quota_left')) return Response.json(quota);
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'GET') return stored ? new Response(jpg) : new Response('not found', { status: 400 });
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'POST') return Response.json({ Key: 'x' });
@@ -37,7 +41,7 @@ await import('./index.ts');
 const post = (body: unknown) => handler(new Request('https://fn.test/diagnose', {
   method: 'POST', headers: { Authorization: 'Bearer user-token', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 }));
-const reset = () => { calls = []; quota = 5; stored = true; };
+const reset = () => { calls = []; quota = 5; stored = true; profileStatus = 200; };
 
 Deno.test('a photo stored by the app: read back, sent to the model as base64, kept under the same name', async () => {
   reset();
@@ -88,4 +92,26 @@ Deno.test('the browser check before the request allows every header supabase-js 
   const r = await handler(new Request('https://fn.test/diagnose', { method: 'OPTIONS' }));
   const allowed = r.headers.get('Access-Control-Allow-Headers') ?? '';
   for (const h of ['authorization', 'apikey', 'content-type', 'x-client-info', 'x-retry-count', 'traceparent']) assert(allowed.includes(h), h);
+});
+
+Deno.test('acts as the server with the new secret key in apikey only, never as a Bearer token', async () => {
+  reset();
+  await post({ subject: 'plant', photo_path: PHOTO });
+  const own = calls.filter((c) => c.url.startsWith('https://db.test') && !c.url.endsWith('/auth/v1/user'));
+  assert(own.length >= 4);
+  for (const c of own) {
+    assertEquals(c.headers.get('apikey'), 'sb_secret_test', c.url);
+    assertEquals(c.headers.get('Authorization'), null, c.url);
+  }
+  const who = calls.find((c) => c.url.endsWith('/auth/v1/user'))!;
+  assertEquals(who.headers.get('Authorization'), 'Bearer user-token', 'the user is checked with their own token');
+});
+
+Deno.test('a failed step is named in the message instead of "no permission"', async () => {
+  reset(); profileStatus = 401;
+  const r = await post({ subject: 'plant', photo_path: PHOTO });
+  assertEquals(r.status, 500);
+  const msg = (await r.json()).error.message as string;
+  assert(msg.includes('(profile 401)'), msg);
+  assert(!calls.some((c) => c.url.includes('anthropic')));
 });
