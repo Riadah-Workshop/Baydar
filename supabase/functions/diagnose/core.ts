@@ -7,8 +7,20 @@ export type DiagnoseRequest = {
   label?: string | null; // crop or species chosen by the farmer
   note?: string | null; // what the farmer noticed, in their words
   governorate?: string | null;
+  land?: LandContext | null; // the field the photo was taken in, when the farmer took it from a land
   image: string; // JPEG, base64 without the data: prefix
 };
+/** What Baydar knows about the farmer's field, to advise what it can give and how long each takes. */
+export type LandContext = {
+  area_dunam: number | null;
+  irrigation: string | null;
+  soil_ph: number | null;
+  soil_ec: number | null;
+  organic_matter: number | null;
+  texture: string | null;
+  previous_crops: string[];
+};
+export type LandUse = { what: string; how: string; duration: string };
 export type Cause = { name: string; likelihood: number; why: string };
 export type DiagnosisResult = {
   usable: boolean; // false when the photo does not show the problem clearly
@@ -20,6 +32,7 @@ export type DiagnosisResult = {
   report_to_authorities: boolean; // notifiable disease suspected
   expert: 'vet' | 'agronomist' | null;
   summary: string;
+  land_uses: LandUse[]; // plants only: what this land can give, how, and how long each takes
 };
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -37,6 +50,7 @@ Rules:
 - Animals and birds: when an animal looks sick, set expert="vet". Set urgent=true for high fever signs, many deaths, bleeding, nervous signs, sudden death, bloat or difficult birth.
 - Set report_to_authorities=true and urgent=true when a notifiable or zoonotic disease is plausible: avian influenza, Newcastle disease, foot-and-mouth disease, peste des petits ruminants, sheep pox, lumpy skin disease, anthrax, brucellosis, rabies. Say in first_steps to avoid touching with bare hands and to tell the veterinary directorate.
 - Plants: set expert="agronomist" when the cause is uncertain, the field is large, or spraying is needed.
+- Plants: in land_uses give 2 to 4 practical recommendations for getting the most from this land, given the problem in the photo, the season and the field details when they are sent (area, water, soil test, previous crops). For each: what to grow or do (a crop, a variety type, a rotation, a soil treatment), how to do it in one short sentence, and how long it takes as a duration (for a crop: from sowing or planting to harvest, e.g. "120–150 يوماً"; for a tree: years to the first crop; for a treatment: how long until it works). Prefer crops that resist or break the cycle of the problem you see. For animals and birds leave land_uses empty.
 - Keep it short: summary one sentence; each list at most 4 items, each item one short sentence.
 - Always answer by calling the tool "diagnosis" exactly once, with no other text.`;
 }
@@ -46,6 +60,21 @@ export function userText(r: DiagnoseRequest) {
   if (r.label) parts.push(`المحصول أو النوع: ${r.label}`);
   if (r.governorate) parts.push(`المكان: محافظة ${r.governorate}`);
   parts.push(`الشهر: ${new Date().toLocaleDateString('ar-SY', { month: 'long' })}`);
+  if (r.land) {
+    const l = r.land;
+    const IRR: Record<string, string> = { rainfed: 'بعلي (مطري)', well: 'ري من بئر', river: 'ري من نهر', drip: 'ري بالتنقيط' };
+    const TEX: Record<string, string> = { clay: 'طينية', loam: 'طميية (لومية)', sandy: 'رملية', silty: 'سلتية' };
+    const bits = [
+      l.area_dunam ? `المساحة ${l.area_dunam} دونم` : null,
+      l.irrigation ? IRR[l.irrigation] ?? l.irrigation : null,
+      l.texture ? `تربة ${TEX[l.texture] ?? l.texture}` : null,
+      l.soil_ph != null ? `حموضة التربة pH ${l.soil_ph}` : null,
+      l.soil_ec != null ? `ملوحة التربة ${l.soil_ec} dS/m` : null,
+      l.organic_matter != null ? `مادة عضوية ${l.organic_matter}%` : null,
+      l.previous_crops.length ? `زُرع فيها قبلاً: ${l.previous_crops.join('، ')}` : null,
+    ].filter(Boolean);
+    parts.push(`الأرض: ${bits.length ? bits.join('، ') : 'بلا تفاصيل'}`);
+  }
   if (r.note) parts.push(`ملاحظة المزارع: ${r.note}`);
   return parts.join('\n');
 }
@@ -65,6 +94,11 @@ export const TOOL = {
       report_to_authorities: { type: 'boolean' },
       expert: { type: ['string', 'null'], enum: ['vet', 'agronomist', null] },
       summary: { type: 'string' },
+      land_uses: {
+        type: 'array',
+        description: 'Plants only: 2-4 ways to get the most from this land, each with what, how and how long.',
+        items: { type: 'object', properties: { what: { type: 'string' }, how: { type: 'string' }, duration: { type: 'string' } }, required: ['what', 'how', 'duration'] },
+      },
     },
     required: ['usable', 'causes', 'first_steps', 'prevent', 'urgent', 'report_to_authorities', 'expert', 'summary'],
   },
@@ -94,6 +128,10 @@ export function clean(raw: unknown, subject: Subject): DiagnosisResult {
     report_to_authorities: report,
     expert: expert as DiagnosisResult['expert'],
     summary: str(r.summary, 240),
+    land_uses: subject !== 'plant' ? [] : (Array.isArray(r.land_uses) ? r.land_uses : []).map((u) => {
+      const x = (u ?? {}) as Record<string, unknown>;
+      return { what: str(x.what, 80), how: str(x.how, 240), duration: str(x.duration, 80) };
+    }).filter((u) => u.what && u.how).slice(0, 4),
   };
 }
 

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { normalizeEmail } from '../lib/login';
 import { errorText } from '../lib/useLoad';
-import { Banner, Button, Card, Field, H2, OtpInput, P } from './ui';
+import { Banner, Button, Card, Explain, Field, H2, OtpInput, P } from './ui';
 
 export function ChangeEmailCard({ currentEmail, onChanged }: { currentEmail: string; onChanged: (newEmail: string) => void | Promise<void> }) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -62,7 +62,7 @@ export function ChangeEmailCard({ currentEmail, onChanged }: { currentEmail: str
         </>
       ) : (
         <>
-          <P small muted>افحص البريدين، ومجلد الرسائل غير المرغوب فيها أيضاً. كل رمز صالح لمدة ساعة.</P>
+          <Explain title="لم يصلك الرمز؟"><P small>افحص البريدين، ومجلد الرسائل غير المرغوب فيها أيضاً. كل رمز صالح لمدة ساعة.</P></Explain>
           <P small>الرمز الذي وصل إلى بريدك الحالي ({currentEmail})</P>
           <OtpInput value={oldCode} onChange={setOldCode} />
           <P small>الرمز الذي وصل إلى البريد الجديد ({newEmail})</P>

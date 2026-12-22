@@ -2,13 +2,14 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Banner, Button, Card, Columns, Confidence, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Columns, Confidence, Explain, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MoneyCard } from '../../../components/MoneyCard';
 import { MONTHS, MONTHS_SHORT, STAGE_TEXT, recommend, seasonIndex, stageOf, taskFor, type Recommendation } from '../../../content/crops';
 import { ZONES, govPoint } from '../../../content/governorates';
 import { farmAdvice } from '../../../content/agroWeather';
 import { WeatherCard } from '../../../components/WeatherCard';
 import { LandOnMapCard } from '../../../components/map/LandOnMapCard';
+import { WhatToPlant } from '../../../components/WhatToPlant';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
@@ -75,8 +76,9 @@ export default function LandDetail() {
       </>
 
       <>
+      <WhatToPlant land={land} country={profile?.country ?? null} />
       <H2>المحاصيل والأشجار المناسبة لأرضك</H2>
-      <P small muted>اضغط على أي محصول لترى موسمه وما تفعله كل شهر.</P>
+      <Explain title="كيف أقرأ هذه القائمة؟"><P small>اضغط على أي محصول لترى موسمه وما تفعله كل شهر.</P></Explain>
       {recs.map((r) => {
         const isOpen = open === r.crop.code;
         const color = r.fit >= 70 ? colors.greenMid : r.fit >= 40 ? colors.wheat : colors.badInk;

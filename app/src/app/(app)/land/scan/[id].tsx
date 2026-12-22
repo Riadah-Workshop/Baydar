@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { Land3D, pinColor } from '../../../../components/Land3D';
-import { Banner, Button, Card, Chip, Columns, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { Banner, Button, Card, Chip, Columns, Explain, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
 import { useContentWidth } from '../../../../lib/layout';
 import { api, type LandPoint } from '../../../../lib/api';
 import { confirmAsync } from '../../../../lib/confirm';
@@ -93,7 +93,7 @@ export default function ScanLand() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>مسح الأرض</H1>
-      <P muted>امشِ إلى كل زاوية من زوايا {m.land.name} بالترتيب حول الأرض، واضغط «أضف نقطة». صوّر أيضاً التربة والبئر والصخور والأشجار لتظهر على المجسم.</P>
+      <Explain title="كيف أمسح أرضي؟"><P small>امشِ إلى كل زاوية من زوايا {m.land.name} بالترتيب حول الأرض، واضغط «أضف نقطة». صوّر أيضاً التربة والبئر والصخور والأشجار لتظهر على المجسم.</P></Explain>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
 
       <Columns flex={[11, 9]}>
@@ -135,7 +135,7 @@ export default function ScanLand() {
         {kind !== 'corner' ? <Field label="وصف قصير (اختياري)" value={note} onChangeText={setNote} maxLength={200} placeholder="مثال: تربة حمراء عميقة" /> : null}
         <Button title={kind === 'corner' ? `أضف الزاوية ${m.corners.length + 1} من موقعي الآن` : `أضف «${KIND_LABEL[kind]}» من موقعي الآن`} onPress={() => save(false)} loading={busy === 'gps'} />
         <Button title="صوّر وأضف النقطة" variant="secondary" onPress={() => save(true)} loading={busy === 'photo'} />
-        <P small muted>دقة GPS الهاتف 3–10 م في مكان مكشوف. الصور تُحفظ في مكان خاص لا يراه إلا أنت والمختص الذي تطلبه.</P>
+        <Explain title="دقة الموقع وخصوصية الصور"><P small>دقة GPS الهاتف 3–10 م في مكان مكشوف. الصور تُحفظ في مكان خاص لا يراه إلا أنت والمختص الذي تطلبه.</P></Explain>
       </Card>
 
 
@@ -148,7 +148,7 @@ export default function ScanLand() {
         <P small>اتجاه الطول</P>
         <View style={wrap}>{DIRS.map(([t, d]) => <Chip key={t} label={t} selected={dir === d} onPress={() => setDir(d)} />)}</View>
         <Button title="ارسم الأرض" variant="secondary" onPress={drawRect} loading={busy === 'rect'} />
-        <P small muted>يستبدل الزوايا الحالية بمستطيل حول موقع الأرض. المشي بالـ GPS أدق للأراضي غير المنتظمة.</P>
+        <Explain title="ماذا يفعل هذا الزر؟"><P small>يستبدل الزوايا الحالية بمستطيل حول موقع الأرض. المشي بالـ GPS أدق للأراضي غير المنتظمة.</P></Explain>
       </Card>
 
       <Button title="اعرض المجسم وخطة الزراعة" onPress={finish} />

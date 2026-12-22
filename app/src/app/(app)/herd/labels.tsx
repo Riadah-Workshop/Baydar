@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { QrCode } from '../../../components/QrCode';
 import { animalLink } from '../../../lib/animalLink';
-import { Banner, Button, Chip, H1, Loading, P, Screen } from '../../../components/ui';
+import { Banner, Button, Chip, Explain, H1, Loading, P, Screen } from '../../../components/ui';
 import { speciesInfo } from '../../../content/livestock';
 import { api } from '../../../lib/api';
 import { colors } from '../../../lib/theme';
@@ -33,7 +33,7 @@ export default function Labels() {
           <Chip label="صغير (للتاغ)" selected={!big} onPress={() => setBig(false)} />
           <Chip label="كبير (للقلادة والحظيرة)" selected={big} onPress={() => setBig(true)} />
         </View>
-        {Platform.OS === 'web' ? <Button title="🖨 اطبع" onPress={() => window.print()} /> : <P small muted>على الهاتف: خذ لقطة شاشة واطبعها، أو افتح بيدر في متصفح الكمبيوتر للطباعة.</P>}
+        {Platform.OS === 'web' ? <Button title="🖨 اطبع" onPress={() => window.print()} /> : <Explain title="كيف أطبع من الهاتف؟"><P small>على الهاتف: خذ لقطة شاشة واطبعها، أو افتح بيدر في متصفح الكمبيوتر للطباعة.</P></Explain>}
         {error ? <Banner tone="bad" text={error} /> : null}
       </View>
       {loading && !data ? <Loading /> : null}

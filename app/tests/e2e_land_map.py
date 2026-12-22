@@ -17,7 +17,7 @@ async def main():
             await page.wait_for_timeout(500)
         async def new_land(name):
             await page.get_by_role('tab', name='أرضي').first.click(); await page.wait_for_timeout(800)
-            await page.get_by_text('أضف أرضاً أخرى', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(1000)
+            await page.get_by_text('＋ أضف أرضاً أخرى', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(1000)
             await page.get_by_label('اسم الأرض', exact=True).last.fill(name)
         await page.goto('http://localhost:8091'); await page.wait_for_timeout(2500)
         await tap('تسجيل الدخول')

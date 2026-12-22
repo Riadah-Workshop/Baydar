@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Chip, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { Banner, Button, Chip, Explain, Field, H1, H2, P, Screen } from '../../../components/ui';
 import { api, type RequestKind } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { errorText, useLoad } from '../../../lib/useLoad';
@@ -62,7 +62,7 @@ export default function NewRequest() {
         <Chip label="عاجل" selected={urgent} onPress={() => setUrgent(true)} />
       </View>
       <Field label="ما المشكلة؟" value={text} onChangeText={setText} multiline maxLength={2000} placeholder="مثال: حرارة مرتفعة وقلة أكل منذ يومين" style={{ minHeight: 100, textAlignVertical: 'top', padding: 12, fontSize: 16, flex: 1 }} />
-      <P small muted>يصل طلبك إلى المختصين الموثّقين في {profile?.governorate ?? 'منطقتك'}. لا يظهر رقمك لأحد قبل أن يقبل الطلب.</P>
+      <Explain title="لمن يصل طلبي؟"><P small>يصل طلبك إلى المختصين الموثّقين في {profile?.governorate ?? 'منطقتك'}. لا يظهر رقمك لأحد قبل أن يقبل الطلب.</P></Explain>
       <Button title="أرسل الطلب" onPress={send} loading={busy} />
     </Screen>
   );

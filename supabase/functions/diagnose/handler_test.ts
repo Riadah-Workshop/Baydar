@@ -26,6 +26,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     return profileStatus === 200 ? Response.json([{ suspended: false, governorate: 'درعا' }]) : Response.json({ code: 'PGRST301', message: 'Expected 3 parts in JWT; got 1' }, { status: profileStatus });
   }
   if (url.endsWith('/rpc/diagnosis_quota_left')) return Response.json(quota);
+  if (url.includes('/rest/v1/lands?')) {
+    return Response.json(url.includes(`owner_id=eq.${ME}`) && url.includes('id=eq.11111111-2222-4333-8444-555555555555')
+      ? [{ area_dunam: 40, irrigation: 'rainfed', soil_ph: 7.8, soil_ec: 2.1, organic_matter: 1.2, texture: 'clay', previous_crops: ['wheat'] }] : []);
+  }
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'GET') return stored ? new Response(jpg) : new Response('not found', { status: 400 });
   if (url.includes('/storage/v1/object/diagnosis-photos/') && method === 'POST') return Response.json({ Key: 'x' });
   if (url.includes('api.anthropic.com')) {
@@ -130,4 +134,22 @@ Deno.test('a failed model answer says why: wrong key, empty balance, wrong model
     const msg = (await r.json()).error.message as string;
     assert(msg.includes(code), msg);
   }
+});
+
+Deno.test('a photo from one of the farmer\'s lands sends that land to the model', async () => {
+  reset();
+  const r = await post({ subject: 'plant', photo_path: PHOTO, land_id: '11111111-2222-4333-8444-555555555555' });
+  assertEquals(r.status, 200);
+  const land = calls.find((c) => c.url.includes('/rest/v1/lands?'))!;
+  assert(land.url.includes(`owner_id=eq.${ME}`), 'only the farmer\'s own land');
+  const sent = JSON.parse(calls.find((c) => c.url.includes('anthropic'))!.body as string);
+  const text = sent.messages[0].content[1].text as string;
+  assert(text.includes('المساحة 40 دونم') && text.includes('pH 7.8'), text);
+  assert((await r.json()).result.land_uses !== undefined);
+});
+
+Deno.test('an animal photo does not look up a land', async () => {
+  reset();
+  await post({ subject: 'animal', photo_path: PHOTO, land_id: '11111111-2222-4333-8444-555555555555' });
+  assert(!calls.some((c) => c.url.includes('/rest/v1/lands?')));
 });

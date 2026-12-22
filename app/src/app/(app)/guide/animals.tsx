@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Icon3D } from '../../../components/Icon3D';
-import { Badge, Button, Card, Chip, Confidence, H1, H2, P, Row, Screen } from '../../../components/ui';
+import { Badge, Button, Card, Chip, Confidence, Explain, H1, H2, P, Row, Screen } from '../../../components/ui';
 import { GUIDES, ID_ADVICE, ID_METHODS } from '../../../content/animalGuide';
 import { breedsFor } from '../../../content/breeds';
 import { SPECIES, VACCINES, speciesInfo } from '../../../content/livestock';
@@ -75,7 +75,7 @@ export default function AnimalGuide() {
               <P small muted>✗ {m.bad}</P>
             </Card>
           ))}
-          <P small muted>في تجربة على الإبل لسنوات: تاغ الأذن الدائري قُرئ نحو 81% في السنة، والمستطيل 66%، والإلكتروني 94%، وكبسولة الكرش الكثيفة كانت الأدوم (مجلة علوم الحيوان 2016).</P>
+          <Explain title="نتائج التجارب على طرق الوسم"><P small>في تجربة على الإبل لسنوات: تاغ الأذن الدائري قُرئ نحو 81% في السنة، والمستطيل 66%، والإلكتروني 94%، وكبسولة الكرش الكثيفة كانت الأدوم (مجلة علوم الحيوان 2016).</P></Explain>
           <Button title="🖨 اطبع ملصقات QR لقطيعك" onPress={() => router.push('/herd/labels')} />
           <Button title="📷 ابحث عن حيوان بالوسم" variant="secondary" onPress={() => router.push('/herd/scan')} />
         </>

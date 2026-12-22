@@ -8,7 +8,7 @@ import { myLandPlaces } from '../../lib/myLands';
 import { shareTextFile } from '../../lib/shareFile';
 import { colors, alignRight } from '../../lib/theme';
 import { errorText, useLoad } from '../../lib/useLoad';
-import { Banner, Button, Card, Chip, H2, P } from '../ui';
+import { Banner, Button, Card, Chip, Explain, H2, P } from '../ui';
 import { BoundaryPicker } from './BoundaryPicker';
 
 /** The land's outline drawn to scale, north up. */
@@ -70,7 +70,7 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
             <P small muted>المساحة من الزوايا، وقد تختلف قليلاً عن المسجلة.</P>
           </View>
         </View>
-      ) : <P small muted>لم تُحدد حدود هذه الأرض بعد. حدّد زواياها الأربع على الخريطة لتُحسب مساحتها ويُعرف موقعها بالضبط.</P>}
+      ) : <Explain title="لم تُحدد حدود الأرض بعد"><P small>لم تُحدد حدود هذه الأرض بعد. حدّد زواياها الأربع على الخريطة لتُحسب مساحتها ويُعرف موقعها بالضبط.</P></Explain>}
       <Button title={corners.length >= 3 ? '🗺 عدّل الحدود على الخريطة' : '🗺 حدّد الأرض على الخريطة'} variant="secondary" onPress={() => setOpen(true)} />
       {centre ? <Button title="افتح الأرض في خرائط قوقل" variant="secondary" onPress={() => Linking.openURL(googleMapsUrl(centre))} /> : null}
       {corners.length >= 3 ? (
@@ -80,7 +80,7 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
             {corners.map((c, i) => <Chip key={i} label={`الزاوية ${i + 1}`} selected={false} onPress={() => Linking.openURL(googlePinUrl(c))} />)}
           </View>
           <Button title="ملف الأرض لقوقل إيرث (KML)" variant="ghost" onPress={kml} />
-          <P small muted>خرائط قوقل تفتح الموقع فقط؛ ملف KML يُظهر حدود الأرض كاملة في Google Earth أو My Maps.</P>
+          <Explain title="ما الفرق بين قوقل وملف KML؟"><P small>خرائط قوقل تفتح الموقع فقط؛ ملف KML يُظهر حدود الأرض كاملة في Google Earth أو My Maps.</P></Explain>
         </>
       ) : null}
       <BoundaryPicker visible={open} title={land.name} center={start.c} zoom={start.z} initial={corners}

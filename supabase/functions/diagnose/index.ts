@@ -4,7 +4,7 @@
 // older app builds send the photo itself (image), which still works.
 import { adminHeaders, serverKey } from '../_shared/keys.ts';
 import { modelCode } from '../_shared/model.ts';
-import { askModel, invalid, ownPhoto, photoProblem, toBase64, type DiagnoseRequest } from './core.ts';
+import { askModel, invalid, ownPhoto, photoProblem, toBase64, type DiagnoseRequest, type LandContext } from './core.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const cors = {
@@ -74,9 +74,16 @@ async function handle(req: Request): Promise<Response> {
     image = body.image as string;
   }
 
+  // the field the photo comes from (the farmer's own only), so the advice fits the land
+  let land: LandContext | null = null;
+  if (body.subject === 'plant' && typeof body.land_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.land_id)) {
+    const lr = await fetch(`${url}/rest/v1/lands?id=eq.${body.land_id}&owner_id=eq.${userId}&select=area_dunam,irrigation,soil_ph,soil_ec,organic_matter,texture,previous_crops`, { headers: admin });
+    if (lr.ok) land = ((await lr.json()) as LandContext[])[0] ?? null;
+  }
+
   let answer;
   try {
-    answer = await askModel({ subject: body.subject, label: body.label, note: body.note, image, governorate: profile.governorate ?? null }, { apiKey: key, model: env('DIAGNOSIS_MODEL') || undefined });
+    answer = await askModel({ subject: body.subject, label: body.label, note: body.note, image, governorate: profile.governorate ?? null, land }, { apiKey: key, model: env('DIAGNOSIS_MODEL') || undefined });
   } catch (e) {
     const code = modelCode(e);
     console.error('diagnose: model failed', code, (e as Error).message);

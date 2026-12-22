@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { answerOf, askModel, clean, invalid, modelOptions, ownPhoto, photoProblem, toBase64, userText } from './core.ts';
+import { answerOf, askModel, clean, invalid, modelOptions, ownPhoto, photoProblem, systemPrompt, toBase64, userText } from './core.ts';
 
 const jpeg = '/9j/' + 'A'.repeat(2000);
 
@@ -122,4 +122,20 @@ Deno.test('an answer cut off before the diagnosis says so', async () => {
   const fake = (() => Promise.resolve(Response.json({ content: [{ type: 'thinking', thinking: '...' }], stop_reason: 'max_tokens' }))) as typeof fetch;
   const e = await askModel({ subject: 'plant', image: jpeg }, { apiKey: 'k' }, fake).catch((x) => x);
   assertEquals(e.code, 'empty max_tokens');
+});
+
+Deno.test('plants get what the land can give, how, and how long; animals do not', () => {
+  const raw = { usable: true, causes: [], first_steps: [], prevent: [], urgent: false, report_to_authorities: false, expert: null, summary: '',
+    land_uses: [{ what: 'شعير بعل', how: 'ازرعه بعد أول مطرة جيدة.', duration: '120–160 يوماً' }, { what: '', how: 'بلا اسم', duration: 'x' }, 'كلام'] };
+  const plant = clean(raw, 'plant');
+  assertEquals(plant.land_uses, [{ what: 'شعير بعل', how: 'ازرعه بعد أول مطرة جيدة.', duration: '120–160 يوماً' }]);
+  assertEquals(clean(raw, 'animal').land_uses, []);
+  assertEquals(clean({}, 'plant').land_uses, []);
+});
+
+Deno.test('the field details reach the model when the photo is from a land', () => {
+  const t = userText({ subject: 'plant', image: 'x', land: { area_dunam: 40, irrigation: 'rainfed', soil_ph: 7.8, soil_ec: 2.1, organic_matter: 1.2, texture: 'clay', previous_crops: ['wheat'] } });
+  for (const bit of ['المساحة 40 دونم', 'بعلي', 'تربة طينية', 'pH 7.8', 'ملوحة التربة 2.1', 'مادة عضوية 1.2%', 'wheat']) assert(t.includes(bit), bit);
+  assert(!userText({ subject: 'plant', image: 'x' }).includes('الأرض:'));
+  assert(systemPrompt().includes('land_uses'));
 });
