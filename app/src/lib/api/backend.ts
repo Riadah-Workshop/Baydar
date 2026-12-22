@@ -1,7 +1,9 @@
 import type {
   AdminStats, Animal, AnimalEvent, AnimalEventInput, AnimalInput, AuditEntry, Broadcast, Contact,
   Land, LandInput, Message, MoneyEntry, Diagnosis, DiagnoseInput, Question, MoneyFilter, MoneyInput, HatchBatch, HatchBatchInput, LandPoint, LandPointInput, PhotoInput, HatchBatchPatch, PoultryHouse, PoultryHouseInput, PoultryLog, PoultryLogInput, Profile, RequestInput, ServiceRequest, SignUpMeta, VerificationStatus,
+  PriceInput, PriceItem, Professional, SellerShop, SellerShopInput, ShopFilter, ShopWithPrices,
 } from './types';
+import type { CropType } from '../../content/catalog';
 
 export type AuthListener = (userId: string | null) => void;
 
@@ -97,6 +99,15 @@ export interface Backend {
   sendMessage(requestId: string, body: string): Promise<void>;
   // --- broadcasts
   listBroadcasts(): Promise<Broadcast[]>;
+
+  // --- sellers (shop and price list) and the directory farmers use
+  getMyShop(): Promise<SellerShop | null>;
+  saveMyShop(input: SellerShopInput): Promise<SellerShop>; // seller only; works while under review
+  listMyPrices(): Promise<PriceItem[]>;
+  savePrices(type: CropType, rows: PriceInput[]): Promise<void>; // replaces the seller's list for this type of planting
+  listShops(filter: ShopFilter): Promise<ShopWithPrices[]>; // verified sellers; with type/item only those that sell it
+  getShop(sellerId: string): Promise<ShopWithPrices | null>;
+  listProfessionals(role: 'vet' | 'agronomist'): Promise<Professional[]>; // verified, not suspended
   // --- admin
   adminStats(): Promise<AdminStats>;
   adminListUsers(filter: { pendingOnly?: boolean; search?: string }): Promise<Profile[]>;

@@ -6,7 +6,7 @@ import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis, Question,
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis, Question, PriceItem, Professional, SellerShop,
 } from './types';
 import { isEmail } from '../login';
 
@@ -127,6 +127,8 @@ function toAppError(err: unknown): AppError {
   if (msg.includes('network') || msg.includes('fetch')) return new AppError('تعذّر الاتصال. تأكد من الإنترنت.', 'network');
   return new AppError('حدث خطأ غير متوقع. حاول مرة أخرى.', 'unknown');
 }
+
+const PRICE_COLS = 'id,seller_id,item_code,crop_type,form,name,price,unit,currency,active';
 
 async function run<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
   const { data, error } = await p;
@@ -557,6 +559,55 @@ export function createSupabaseBackend(): Backend {
 
     async listBroadcasts() {
       return run(sb.from('broadcasts').select('*').order('created_at', { ascending: false }).limit(20)) as Promise<Broadcast[]>;
+    },
+
+    async getMyShop() {
+      const id = await uid();
+      return run(sb.from('seller_shops').select('*').eq('seller_id', id).maybeSingle()) as Promise<SellerShop | null>;
+    },
+    async saveMyShop(input) {
+      const seller_id = await uid();
+      return run(sb.from('seller_shops').upsert({ ...input, seller_id }, { onConflict: 'seller_id' }).select('*').single()) as Promise<SellerShop>;
+    },
+    async listMyPrices() {
+      const id = await uid();
+      return run(sb.from('seller_products').select(PRICE_COLS).eq('seller_id', id).not('item_code', 'is', null).order('name')) as Promise<PriceItem[]>;
+    },
+    async savePrices(type, rows) {
+      const seller_id = await uid();
+      const place = (await run(sb.from('profiles').select('governorate').eq('id', seller_id).maybeSingle())) as { governorate: string | null } | null;
+      // what is no longer ticked goes; what is ticked is added or updated (one row per item and form)
+      const keep = new Set(rows.map((r) => `${r.item_code}|${r.form}`));
+      const current = (await run(sb.from('seller_products').select('id,item_code,form').eq('seller_id', seller_id).eq('crop_type', type))) as { id: string; item_code: string; form: string }[];
+      const gone = current.filter((c) => !keep.has(`${c.item_code}|${c.form}`)).map((c) => c.id);
+      if (gone.length) await run(sb.from('seller_products').delete().in('id', gone));
+      if (rows.length) {
+        await run(sb.from('seller_products').upsert(
+          rows.map((r) => ({ ...r, seller_id, category: 'seed', active: true, governorate: place?.governorate ?? null })),
+          { onConflict: 'seller_id,item_code,form' },
+        ));
+      }
+    },
+    async listShops(filter) {
+      let shops = sb.from('seller_shops').select('*').order('updated_at', { ascending: false }).limit(300);
+      if (filter.country) shops = shops.eq('country', filter.country);
+      const list = (await run(shops)) as SellerShop[];
+      if (!list.length) return [];
+      let q = sb.from('seller_products').select(PRICE_COLS).eq('active', true).not('item_code', 'is', null).in('seller_id', list.map((x) => x.seller_id));
+      if (filter.type) q = q.eq('crop_type', filter.type);
+      if (filter.item) q = q.eq('item_code', filter.item);
+      const prices = (await run(q.order('name'))) as PriceItem[];
+      const out = list.map((shop) => ({ shop, prices: prices.filter((p) => p.seller_id === shop.seller_id) }));
+      return filter.type || filter.item ? out.filter((x) => x.prices.length) : out;
+    },
+    async getShop(sellerId) {
+      const shop = (await run(sb.from('seller_shops').select('*').eq('seller_id', sellerId).maybeSingle())) as SellerShop | null;
+      if (!shop) return null;
+      const prices = (await run(sb.from('seller_products').select(PRICE_COLS).eq('seller_id', sellerId).eq('active', true).not('item_code', 'is', null).order('name'))) as PriceItem[];
+      return { shop, prices };
+    },
+    async listProfessionals(role) {
+      return run(sb.from('professionals').select('id,full_name,role,governorate,village,available').eq('role', role).order('full_name')) as Promise<Professional[]>;
     },
 
     async adminStats() { return run(sb.rpc('admin_stats')) as Promise<AdminStats>; },

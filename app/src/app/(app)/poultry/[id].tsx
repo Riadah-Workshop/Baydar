@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem, WeatherCard } from '../../../components/WeatherCard';
-import { Banner, Button, Card, Columns, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Columns, Confidence, Divider, Explain, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MoneyCard } from '../../../components/MoneyCard';
 import { poultryHouseAdvice } from '../../../content/agroWeather';
 import { govPoint } from '../../../content/governorates';
@@ -114,7 +114,7 @@ export default function HouseDetail() {
               );
             })}
           </View>
-          <P small muted>الأعمدة: نسبة الإنتاج كل يوم. الخط الأسود: معيار السلالة لعمرها. الأصفر أقل من المعيار بأكثر من 5 نقاط.</P>
+          <Explain title="كيف أقرأ الرسم؟"><P small>الأعمدة: نسبة الإنتاج كل يوم. الخط الأسود: معيار السلالة لعمرها. الأصفر أقل من المعيار بأكثر من 5 نقاط.</P></Explain>
         </Card>
       ) : null}
 

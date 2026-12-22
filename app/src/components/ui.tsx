@@ -252,6 +252,26 @@ export function Empty({ text }: { text: string }) {
   return <View style={{ padding: 24, alignItems: 'center' }}><P muted>{text}</P></View>;
 }
 
+/**
+ * A short explanation folded away: a small «ⓘ title ▾» line the farmer taps to read it, and taps again to hide.
+ * Every how-to and background text in the app sits in one of these, so screens show the work first.
+ */
+export function Explain({ title = 'شرح', children, open: startOpen = false }: { title?: string; children: React.ReactNode; open?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const body = React.Children.map(children, (c) => (typeof c === 'string' ? <P small>{c}</P> : c));
+  return (
+    <View style={s.explain}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={title}
+        onPress={() => setOpen(!open)} style={s.explainHead} hitSlop={6}>
+        <Text style={s.explainIcon}>ⓘ</Text>
+        <Text style={s.explainTitle}>{title}</Text>
+        <Text style={s.explainArrow}>{open ? '▴' : '▾'}</Text>
+      </Pressable>
+      {open ? <View style={s.explainBody}>{body}</View> : null}
+    </View>
+  );
+}
+
 export function Divider() {
   return <View style={{ height: 1, backgroundColor: colors.line }} />;
 }
@@ -271,6 +291,12 @@ const s = StyleSheet.create({
   error: { color: colors.badInk, fontSize: 13 },
   hint: { color: colors.muted, fontSize: 12.5 },
   otp: { minHeight: 64, borderWidth: 2, borderColor: colors.green, borderRadius: radius.md, backgroundColor: colors.white, fontSize: 28, letterSpacing: 10, textAlign: 'center', color: colors.ink, writingDirection: 'ltr' },
+  explain: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },
+  explainHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12 },
+  explainIcon: { color: colors.green, fontSize: 15, fontWeight: '700' },
+  explainTitle: { flex: 1, color: colors.inkSoft, fontSize: 13.5, fontWeight: '600' },
+  explainArrow: { color: colors.muted, fontSize: 13 },
+  explainBody: { gap: 6, paddingHorizontal: 12, paddingBottom: 12, paddingTop: 2 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: space.lg, gap: space.sm },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, justifyContent: 'center' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

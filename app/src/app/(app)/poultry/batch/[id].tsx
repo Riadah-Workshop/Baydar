@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdviceItem } from '../../../../components/WeatherCard';
-import { Banner, Button, Card, Confidence, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { Banner, Button, Card, Confidence, Explain, Field, H1, H2, Loading, P, Screen } from '../../../../components/ui';
 import { HATCH_STAGES, INCUBATION, addDays, daysSince, hatchAdvice } from '../../../../content/poultry';
 import { api } from '../../../../lib/api';
 import { confirmAsync } from '../../../../lib/confirm';
@@ -91,7 +91,7 @@ export default function BatchDetail() {
         <P small>التقليب: {INCUBATION.turning}.</P>
         <P small>{INCUBATION.storage}</P>
         <Confidence value={80} source={INCUBATION.source} />
-        <P small muted>اتبع دليل الشركة المصنعة لحاضنتك إن اختلف؛ أرقام الحاضنات ذات المرحلة الواحدة تختلف قليلاً.</P>
+        <Explain title="ملاحظة عن الحاضنات"><P small>اتبع دليل الشركة المصنعة لحاضنتك إن اختلف؛ أرقام الحاضنات ذات المرحلة الواحدة تختلف قليلاً.</P></Explain>
       </Card>
 
       <Button title="حذف الدفعة" variant="danger" onPress={del} />

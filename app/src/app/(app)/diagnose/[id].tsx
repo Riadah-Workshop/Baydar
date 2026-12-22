@@ -62,6 +62,19 @@ export default function DiagnosisResult() {
           </Card>
           {r.first_steps.length ? <Card><H2>ماذا تفعل الآن</H2>{r.first_steps.map((x) => <P key={x}>• {x}</P>)}</Card> : null}
           {r.prevent.length ? <Card><H2>لتجنّبه لاحقاً</H2>{r.prevent.map((x) => <P key={x} small>• {x}</P>)}</Card> : null}
+          {r.land_uses?.length ? (
+            <Card>
+              <H2>{d.land_id ? 'ما تستفيده من هذه الأرض' : 'كيف تستفيد من أرضك'}</H2>
+              {r.land_uses.map((u, i) => (
+                <View key={u.what} style={{ gap: 2, paddingTop: i ? 8 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+                  <Text style={{ fontWeight: '700', color: colors.ink }}>{i + 1}. {u.what}</Text>
+                  <P small>{u.how}</P>
+                  <P small muted>⏱ المدة: {u.duration}</P>
+                </View>
+              ))}
+              {d.land_id ? <Button title="ما يناسب هذه الأرض ومدة كل صنف" variant="ghost" onPress={() => router.push(`/land/${d.land_id}`)} /> : null}
+            </Card>
+          ) : null}
           <Button title={expert === 'vet' ? 'اطلب طبيباً بيطرياً بهذه النتيجة' : 'اطلب مهندساً زراعياً بهذه النتيجة'} variant={r.urgent ? 'primary' : 'secondary'} onPress={ask} />
           <P small muted>هذا اقتراح من صورة، وليس تشخيصاً مؤكداً. لا تستعمل دواءً أو مبيداً إلا حسب النشرة وبعد استشارة مختص.</P>
           <Button title="حذف التشخيص" variant="ghost" onPress={del} />

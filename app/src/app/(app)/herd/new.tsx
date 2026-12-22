@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Card, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
+import { Banner, Button, Card, Chip, Explain, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { SPECIES, TEETH_AGE } from '../../../content/livestock';
 import { breedInfo, breedsFor } from '../../../content/breeds';
 import { ID_METHODS } from '../../../content/animalGuide';
@@ -95,7 +95,7 @@ function AnimalForm({ initial }: { initial?: Animal }) {
               <Chip key={t.teeth} label={`${t.teeth}: ${species === 'cattle' ? t.cattle : t.sheep}`} onPress={() => setAge(String(species === 'cattle' ? Math.round(TEETH_MONTHS[i] * 1.3) : TEETH_MONTHS[i]))} />
             ))}
           </View>
-          <P small muted>تقدير يختلف بنحو 6 أشهر حسب السلالة والتغذية (جامعات نيو مكسيكو وساوث داكوتا وميسيسيبي).</P>
+          <Explain title="عن تقدير العمر"><P small>تقدير يختلف بنحو 6 أشهر حسب السلالة والتغذية (جامعات نيو مكسيكو وساوث داكوتا وميسيسيبي).</P></Explain>
         </Card>
       ) : null}
       <Field label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline maxLength={1000} />

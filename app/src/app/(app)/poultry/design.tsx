@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { Button, Card, Chip, Confidence, Field, H1, H2, P, Screen } from '../../../components/ui';
+import { Button, Card, Chip, Confidence, Explain, Field, H1, H2, P, Screen } from '../../../components/ui';
 import { SYSTEM_LABEL, VENT_LABEL, designHouse, type Design } from '../../../content/poultry';
 import type { PoultrySystem, Ventilation } from '../../../lib/api';
 import { toLatinDigits } from '../../../lib/phone';
@@ -82,7 +82,7 @@ export default function Designer() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>صمّم مدجنة بياض</H1>
-      <P muted>اكتب عدد الطيور واختر النظام، فنحسب لك المساحة والمعدات والتهوية والإضاءة.</P>
+      <Explain title="ماذا تحسب هذه الصفحة؟"><P small>اكتب عدد الطيور واختر النظام، فنحسب لك المساحة والمعدات والتهوية والإضاءة.</P></Explain>
       <Field label="عدد الدجاج" value={birds} onChangeText={setBirds} keyboardType="number-pad" error={!valid ? 'بين 100 و500,000' : null} />
       <H2>النظام</H2>
       <View style={wrap}>{(Object.keys(SYSTEM_LABEL) as PoultrySystem[]).map((k) => <Chip key={k} label={SYSTEM_LABEL[k]} selected={system === k} onPress={() => setSystem(k)} />)}</View>
@@ -94,7 +94,7 @@ export default function Designer() {
           <Card>
             <H2>المخطط من الأعلى</H2>
             <Plan d={d} system={system} vent={vent} width={planW} />
-            <P small muted>الأخضر: المراوح · الأزرق: خلايا التبريد أو النوافذ · الأصفر: صفوف الأقفاص أو المعالف · النقاط: اللمبات.</P>
+            <Explain title="مفتاح الألوان"><P small>الأخضر: المراوح · الأزرق: خلايا التبريد أو النوافذ · الأصفر: صفوف الأقفاص أو المعالف · النقاط: اللمبات.</P></Explain>
           </Card>
           <Card>
             <H2>المواصفات</H2>
@@ -109,7 +109,7 @@ export default function Designer() {
             <H2>نصائح البناء</H2>
             {d.notes.map((x) => <P key={x} small>• {x}</P>)}
             <Confidence value={70} source="توجيه الاتحاد الأوروبي 1999/74؛ أدلة Hy-Line وLohmann؛ FAO Poultry Housing" />
-            <P small muted>هذا تصميم أولي للتخطيط والتكلفة. التنفيذ يحتاج مهندساً إنشائياً ومورّد معدات معتمداً.</P>
+            <Explain title="عن هذا التصميم"><P small>هذا تصميم أولي للتخطيط والتكلفة. التنفيذ يحتاج مهندساً إنشائياً ومورّد معدات معتمداً.</P></Explain>
           </Card>
         </>
       ) : null}

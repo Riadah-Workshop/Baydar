@@ -6,7 +6,7 @@ import { canNotify } from '../lib/notify';
 import { whenLabel } from '../lib/reminders';
 import { colors } from '../lib/theme';
 import { useReminders } from '../lib/useReminders';
-import { Button, Card, H2, P } from './ui';
+import { Button, Card, Explain, H2, P } from './ui';
 
 /** The next few reminders on the home screen (and the place to switch notifications on). */
 export function RemindersCard({ profile }: { profile: Profile }) {
@@ -24,7 +24,7 @@ export function RemindersCard({ profile }: { profile: Profile }) {
         </View>
       )) : <P small muted>لا تذكيرات في الأسبوعين القادمين.</P>}
       {canNotify && perm !== 'granted' ? <P small>فعّل التنبيهات لتصلك على الهاتف حتى لو كان التطبيق مغلقاً.</P> : null}
-      {!canNotify ? <P small muted>على الموقع تظهر التذكيرات هنا فقط. في تطبيق الهاتف تصلك تنبيهاً.</P> : null}
+      {!canNotify ? <Explain title="أين تظهر التذكيرات؟"><P small>على الموقع تظهر التذكيرات هنا فقط. في تطبيق الهاتف تصلك تنبيهاً.</P></Explain> : null}
       <Button title={canNotify && perm !== 'granted' ? 'فعّل التنبيهات' : 'كل التذكيرات'} variant="secondary" onPress={() => router.push('/account/reminders')} />
     </Card>
   );

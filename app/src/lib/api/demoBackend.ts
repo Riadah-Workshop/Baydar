@@ -3,7 +3,7 @@ import { areaDunam, areaM2, centroid, duplicateText, sameLand, type Boundary } f
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Question, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta,
+  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Question, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta, PriceItem, SellerShop,
 } from './types';
 import { isEmail } from '../login';
 
@@ -26,7 +26,7 @@ function notDuplicate(d: { lands: Land[]; points: LandPoint[] }, l: Land, checkN
   }
 }
 
-const KEY = 'baydar-demo-v7';
+const KEY = 'baydar-demo-v8';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -46,6 +46,8 @@ type DB = {
   money: MoneyEntry[];
   diagnoses?: Diagnosis[];
   questions?: Question[];
+  shops?: SellerShop[];
+  prices?: PriceItem[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
   emailChanges?: Record<string, string>; // user id → new address waiting for its codes
@@ -90,6 +92,8 @@ function seed(): DB {
     { id: 'demo-saudi', phone: '966500000001', pw, profile: profile('demo-saudi', '966500000001', { full_name: 'أبو فهد', country: 'SA', governorate: 'القصيم', village: 'عنيزة', farms: true, raises_livestock: true }) },
     { id: poul, phone: '963922222222', pw, profile: profile(poul, '963922222222', { full_name: 'أبو خالد', governorate: 'حماة', village: 'السلمية', keeps_poultry: true }) },
     { id: admin, phone: '963900000000', pw, profile: profile(admin, '963900000000', { full_name: 'مدير بيدر', role: 'admin', governorate: null }) },
+    { id: 'demo-seller', phone: '963988888888', pw, profile: profile('demo-seller', '963988888888', { full_name: 'مشتل الجزيرة', role: 'seller', verification_status: 'verified', village: 'تل تمر' }) },
+    { id: 'demo-seller2', phone: '963977777777', pw, profile: profile('demo-seller2', '963977777777', { full_name: 'بذور الشام', role: 'seller', verification_status: 'verified', governorate: 'ريف دمشق', village: 'الزبداني' }) },
   ];
   const land: Land = {
     id: 'land-1', owner_id: farmer, name: 'حقل تل تمر', governorate: 'الحسكة', village: 'تل تمر', area_dunam: 40,
@@ -168,9 +172,31 @@ function seed(): DB {
     { id: 'bc-1', governorate: 'الحسكة', title: 'موسم زراعة الشعير', body: 'أكمل زراعة الشعير البعلي قبل نهاية كانون الأول، وتابع بطاقة الطقس لاختيار يوم قبل المطر.', audience: 'farmers', created_at: daysAgo(1) },
     { id: 'bc-2', governorate: null, title: 'تذكير: الجرعة المعززة للحمى القلاعية', body: 'موعدها تشرين الأول – تشرين الثاني. راجع طبيبك البيطري.', audience: 'livestock', created_at: daysAgo(3) },
   ];
+  const shops: SellerShop[] = [
+    { seller_id: 'demo-seller', shop_name: 'مشتل الجزيرة', country: 'SY', governorate: 'الحسكة', address: 'تل تمر، طريق الحسكة', latitude: 36.6545, longitude: 40.3712,
+      contact_phone: '963988888888', whatsapp: true, hours: '7 صباحاً – 7 مساءً', services: ['delivery', 'fertilizer', 'advice', 'nursery'], about: 'بذور حبوب وخضار معقّمة، وأشتال فواكه وورود من مشتلنا.', updated_at: daysAgo(2) },
+    { seller_id: 'demo-seller2', shop_name: 'بذور الشام', country: 'SY', governorate: 'ريف دمشق', address: 'الزبداني، السوق', latitude: 33.7247, longitude: 36.1001,
+      contact_phone: '963977777777', whatsapp: true, hours: '8 صباحاً – 6 مساءً', services: ['pesticides', 'irrigation', 'tools'], about: null, updated_at: daysAgo(6) },
+  ];
+  const price = (seller: string, i: number, item_code: string, crop_type: PriceItem['crop_type'], form: PriceItem['form'], name: string, value: number, unit: string): PriceItem =>
+    ({ id: `pr-${seller}-${i}`, seller_id: seller, item_code, crop_type, form, name, price: value, unit, currency: 'SYP', active: true });
+  const prices: PriceItem[] = [
+    price('demo-seller', 1, 'wheat', 'cereal', 'seed', 'قمح (حنطة)', 4500, 'كغ'),
+    price('demo-seller', 2, 'barley', 'cereal', 'seed', 'شعير', 3800, 'كغ'),
+    price('demo-seller', 3, 'lentil', 'legume', 'seed', 'عدس', 9000, 'كغ'),
+    price('demo-seller', 4, 'chickpea', 'legume', 'seed', 'حمص', 11000, 'كغ'),
+    price('demo-seller', 5, 'tomato', 'veg', 'seedling', 'طماطم (بندورة)', 350, 'شتلة'),
+    price('demo-seller', 6, 'tomato', 'veg', 'seed', 'طماطم (بندورة)', 25000, 'ظرف'),
+    price('demo-seller', 7, 'garden_rose', 'flower', 'seedling', 'ورد جوري (ورد الحدائق)', 9000, 'شتلة'),
+    price('demo-seller', 8, 'olive', 'oilseed', 'sapling', 'زيتون', 15000, 'غرسة'),
+    price('demo-seller2', 1, 'apple', 'fruit', 'sapling', 'تفاح', 18000, 'غرسة'),
+    price('demo-seller2', 2, 'cherry', 'fruit', 'sapling', 'كرز', 20000, 'غرسة'),
+    price('demo-seller2', 3, 'tulip', 'flower', 'bulb', 'توليب (خزامى هولندية)', 2500, 'بصلة'),
+    price('demo-seller2', 4, 'potato', 'root', 'tuber', 'بطاطا (بطاطس)', 6000, 'كغ'),
+  ];
   return {
     users, lands: [land, grove], animals, events, requests, messages: [], broadcasts, audit: [], vdocs: [], houses, plogs, batches, points, money: seedMoney(farmer, poul),
-    session: null, pendingSignups: {}, failed: {},
+    shops, prices, session: null, pendingSignups: {}, failed: {},
   };
 }
 
@@ -193,6 +219,11 @@ function sampleDiagnosis(s: DiagnosisSubject): DiagnosisResult {
     ],
     first_steps: ['أزل الأوراق المصابة واحرقها، ولا تتركها في الأرض.', 'اسقِ عند الجذور صباحاً، لا على الأوراق.', 'استشر مهندساً قبل الرش، واتبع نشرة المبيد.'],
     prevent: ['دورة زراعية: لا تزرع البندورة أو البطاطا في المكان نفسه سنتين.', 'تباعد بين النباتات ليجف الهواء بينها.'],
+    land_uses: [
+      { what: 'قمح أو شعير بعد البندورة', how: 'ازرعه في الخريف ليقطع دورة الفطر في التربة سنة كاملة.', duration: '150–200 يوماً' },
+      { what: 'حمص أو عدس في الموسم التالي', how: 'يضيف الآزوت للتربة ولا يصاب باللفحة نفسها.', duration: '100–150 يوماً' },
+      { what: 'بندورة بصنف متحمّل بعد سنتين', how: 'اشترِ شتلات صنف مقاوم للألترناريا وازرعها بتباعد 50 سم.', duration: '60–80 يوماً من الشتل حتى أول قطفة' },
+    ],
   };
   return {
     usable: true, retake_tip: null, urgent: s === 'poultry', report_to_authorities: false, expert: 'vet',
@@ -770,6 +801,57 @@ export function createDemoBackend(): Backend {
       const { d, p } = await me();
       const c = p.country ?? 'SY';
       return d.broadcasts.filter((b) => isAdmin(p) || ((!b.country || b.country === c) && (!b.governorate || b.governorate === p.governorate)));
+    },
+
+    async getMyShop() {
+      const { d, p } = await me();
+      return (d.shops ?? []).find((x) => x.seller_id === p.id) ?? null;
+    },
+    async saveMyShop(input) {
+      await delay();
+      const { d, p } = await me();
+      if (p.role !== 'seller') throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (input.shop_name.trim().length < 2) throw new AppError('اكتب اسم المتجر.', 'invalid');
+      const shop: SellerShop = { ...input, shop_name: input.shop_name.trim(), seller_id: p.id, updated_at: now() };
+      d.shops = [...(d.shops ?? []).filter((x) => x.seller_id !== p.id), shop];
+      await save();
+      return shop;
+    },
+    async listMyPrices() {
+      const { d, p } = await me();
+      return (d.prices ?? []).filter((x) => x.seller_id === p.id);
+    },
+    async savePrices(type, rows) {
+      await delay();
+      const { d, p } = await me();
+      if (p.role !== 'seller') throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const old = (d.prices ?? []).filter((x) => x.seller_id === p.id && x.crop_type === type);
+      const others = (d.prices ?? []).filter((x) => !(x.seller_id === p.id && x.crop_type === type));
+      const fresh = rows.map((r) => ({ ...r, id: old.find((o) => o.item_code === r.item_code && o.form === r.form)?.id ?? uuid(), seller_id: p.id, active: true }));
+      d.prices = [...others, ...fresh];
+      await save();
+    },
+    async listShops(filter) {
+      const { d } = await me();
+      const listed = (id: string) => d.users.some((u) => u.id === id && u.profile.role === 'seller' && u.profile.verification_status === 'verified' && !u.profile.suspended);
+      const out = (d.shops ?? [])
+        .filter((x) => listed(x.seller_id) && (!filter.country || x.country === filter.country))
+        .map((shop) => ({ shop, prices: (d.prices ?? []).filter((x) => x.seller_id === shop.seller_id && x.active
+          && (!filter.type || x.crop_type === filter.type) && (!filter.item || x.item_code === filter.item)) }));
+      return filter.type || filter.item ? out.filter((x) => x.prices.length) : out;
+    },
+    async getShop(sellerId) {
+      const { d, p } = await me();
+      const shop = (d.shops ?? []).find((x) => x.seller_id === sellerId);
+      const u = d.users.find((x) => x.id === sellerId);
+      if (!shop || !u || (sellerId !== p.id && !isAdmin(p) && (u.profile.verification_status !== 'verified' || u.profile.suspended))) return null;
+      return { shop, prices: (d.prices ?? []).filter((x) => x.seller_id === sellerId && x.active) };
+    },
+    async listProfessionals(role) {
+      const { d } = await me();
+      return d.users.map((u) => u.profile)
+        .filter((x) => x.role === role && x.verification_status === 'verified' && !x.suspended)
+        .map((x) => ({ id: x.id, full_name: x.full_name, role, governorate: x.governorate, village: x.village, available: x.available }));
     },
 
     async adminStats(): Promise<AdminStats> {

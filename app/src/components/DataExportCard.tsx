@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Platform, Share } from 'react-native';
 import { api } from '../lib/api';
 import { errorText } from '../lib/useLoad';
-import { Banner, Button, Card, H2, P } from './ui';
+import { Banner, Button, Card, Explain, H2, P } from './ui';
 
 /** File name for an export made on `date`, e.g. baydar-data-2026-12-14.json. */
 export const exportFileName = (date: Date) => `baydar-data-${date.toISOString().slice(0, 10)}.json`;
@@ -38,7 +38,7 @@ export function DataExportCard() {
   return (
     <Card>
       <H2>نسخة من بياناتي</H2>
-      <P small muted>ملف واحد فيه كل ما في حسابك: معلوماتك، وأراضيك، وقطيعك، ومداجنك، وحساباتك، والتشخيصات، والأسئلة، والطلبات ورسائلها. روابط الصور فيه تعمل 7 أيام.</P>
+      <Explain title="ماذا في الملف؟"><P small>ملف واحد فيه كل ما في حسابك: معلوماتك، وأراضيك، وقطيعك، ومداجنك، وحساباتك، والتشخيصات، والأسئلة، والطلبات ورسائلها. روابط الصور فيه تعمل 7 أيام.</P></Explain>
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
       <Button title="نزّل نسخة من بياناتي" variant="secondary" onPress={download} loading={busy} />
     </Card>

@@ -90,9 +90,11 @@ async def main():
 
         # sign-up a new livestock-only member
         await page.goto(BASE); await page.wait_for_timeout(2000)
-        await tap('ابدأ مجاناً'); await tap('متابعة')
-        await page.get_by_role('checkbox', name='أزرع أرضاً').first.click()
-        await page.get_by_role('checkbox', name='أربي مواشي').first.click()
+        await tap('ابدأ مجاناً')
+        for role in ['مزارع', 'مربي مواشي ودواجن', 'طبيب بيطري', 'مهندس زراعي', 'بائع بذور وأشتال وورود']:
+            assert await page.get_by_text(role, exact=True).count(), 'sign-up offers the role ' + role
+        await tap('مربي مواشي ودواجن'); await tap('متابعة')
+        # the livestock role ticks livestock and not farming (checked below: the new user has a herd and no land)
         await tap('متابعة')
         await page.get_by_label('الاسم', exact=True).last.fill('خالد')
         await tap('حماة'); await tap('متابعة')
@@ -189,7 +191,10 @@ async def main():
         # new poultry account goes straight to its own section
         await page.goto(BASE); await page.wait_for_timeout(2000)
         await tap('ابدأ مجاناً')
-        await tap('صاحب مدجنة بياض أو فقاسة'); await tap('متابعة')
+        await tap('مربي مواشي ودواجن'); await tap('متابعة')
+        await page.get_by_role('checkbox', name='أربي مواشي').first.click()
+        await page.get_by_role('checkbox', name='مدجنة أو فقاسة').first.click()
+        await tap('متابعة')
         await page.get_by_label('الاسم', exact=True).last.fill('أم سامر')
         await tap('طرطوس'); await tap('متابعة')
         await page.get_by_label('رقم الهاتف', exact=True).last.fill('0966111222')
@@ -260,6 +265,80 @@ async def main():
         await page.get_by_text('اعرض المجسم وخطة الزراعة', exact=True).last.click()
         await page.get_by_text('الكميات المطلوبة', exact=True).last.wait_for(timeout=20000)
         await shot('36_plan_after_scan')
+
+        # ---- «أرضي» always opens the list of lands, not the last land seen
+        await page.goto(BASE); await page.wait_for_timeout(1500)
+        if await page.get_by_role('tab', name='حسابي').count():
+            await page.get_by_role('tab', name='حسابي').first.click(); await page.wait_for_timeout(500); await tap('تسجيل الخروج'); await page.wait_for_timeout(800)
+        await login('0911111111')
+        await page.get_by_role('tab', name='أرضي').first.click(); await page.wait_for_timeout(800)
+        await page.get_by_text('كرم الزيتون الجديد', exact=True).first.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('ماذا تريد أن تزرع في هذه الأرض؟', exact=True).count(), 'land page open'
+        await page.get_by_role('tab', name='الرئيسية').first.click(); await page.wait_for_timeout(700)
+        await page.get_by_role('tab', name='أرضي').first.click(); await page.wait_for_timeout(900)
+        assert await page.get_by_text('＋ أضف أرضاً أخرى', exact=True).filter(visible=True).count(), 'the lands tab opens the list'
+        assert await page.get_by_text('حقل تل تمر', exact=True).filter(visible=True).count() and await page.get_by_text('كرم الزيتون الجديد', exact=True).filter(visible=True).count()
+        # explanations are folded until tapped
+        assert not await page.get_by_text('لا تتكرر أرض بالاسم نفسه أو بالمكان نفسه.', exact=True).filter(visible=True).count(), 'explanation hidden'
+        await page.get_by_label('كيف أستفيد من «أرضي»؟').filter(visible=True).first.click(); await page.wait_for_timeout(300)
+        assert await page.get_by_text('لا تتكرر أرض بالاسم نفسه أو بالمكان نفسه.', exact=True).filter(visible=True).count(), 'explanation opens'
+        await shot('40_lands_list')
+
+        # ---- the farmer picks a type of planting; each kind shows how long it takes and where to buy it
+        await page.get_by_label('حقل تل تمر، افتح ملف الأرض').filter(visible=True).last.click(); await page.wait_for_timeout(1200)
+        await page.get_by_text('🌾 حبوب (حنطة وشعير وذرة)', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(500)
+        assert await page.get_by_text('قمح (حنطة)', exact=True).filter(visible=True).count(), 'wheat listed under cereals'
+        assert await page.get_by_text('⏱ المدة: 150–200 يوماً', exact=False).filter(visible=True).count(), 'growing time shown'
+        await page.get_by_text('🌹 زهور وورود ونباتات زينة', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(500)
+        assert await page.get_by_text('توليب (خزامى هولندية)', exact=True).filter(visible=True).count(), 'flowers listed'
+        await shot('41_what_to_plant')
+        await page.get_by_text('🌾 حبوب (حنطة وشعير وذرة)', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(500)
+        await page.get_by_text('أين أشتريه؟', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(1500)
+        assert await page.get_by_text('مشتل الجزيرة', exact=True).filter(visible=True).count(), 'wheat seller found'
+        assert await page.get_by_text('4,500 ل.س / كغ', exact=False).filter(visible=True).count(), 'wheat price shown'
+        assert not await page.get_by_text('بذور الشام', exact=True).filter(visible=True).count(), 'a shop without wheat is not listed'
+        await shot('42_sellers_wheat')
+        await page.get_by_text('مشتل الجزيرة', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('يبيع حبوب', exact=False).filter(visible=True).count(), 'shop described by the app'
+        await shot('43_shop_page')
+        await page.get_by_text('→ رجوع', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(800)
+        await page.get_by_text('🩺 أطباء بيطريون', exact=True).filter(visible=True).first.click(); await page.wait_for_timeout(1000)
+        assert await page.get_by_text('د. سامر', exact=True).filter(visible=True).count(), 'verified vet listed'
+
+        # ---- a photo from a land comes back with what the land can give and how long each takes
+        await page.get_by_role('tab', name='أرضي').first.click(); await page.wait_for_timeout(1500)
+        await shot('44a_lands_again')
+        await page.get_by_label('حقل تل تمر، افتح ملف الأرض').filter(visible=True).last.click(); await page.wait_for_timeout(1200)
+        await page.get_by_text('صوّر مشكلة في هذه الأرض', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('في أي أرض؟', exact=True).filter(visible=True).count(), 'land choice on the photo screen'
+        async with page.expect_file_chooser(timeout=8000) as fc:
+            await page.get_by_text('اختر صورة', exact=True).filter(visible=True).last.click()
+        chooser = await fc.value
+        await chooser.set_files(os.path.join(os.path.dirname(__file__), 'soil.jpg')); await page.wait_for_timeout(1500)
+        await page.get_by_text('شخّص الصورة', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(2000)
+        assert await page.get_by_text('ما تستفيده من هذه الأرض', exact=True).filter(visible=True).count(), 'land advice shown'
+        assert await page.get_by_text('⏱ المدة: 150–200 يوماً', exact=False).filter(visible=True).count(), 'each point has a duration'
+        await shot('44_diagnosis_land_advice')
+
+        # ---- a seed seller: shop, prices by type of planting, nothing typed by hand
+        await page.get_by_role('tab', name='حسابي').first.click(); await page.wait_for_timeout(500); await tap('تسجيل الخروج'); await page.wait_for_timeout(800)
+        await login('0988888888')
+        assert await page.get_by_role('tab', name='متجري').count(), 'seller has a shop tab'
+        assert not await page.get_by_role('tab', name='أرضي').count()
+        await page.get_by_role('tab', name='متجري').first.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('متجرك موثّق ويظهر للمزارعين في بلدك.', exact=True).filter(visible=True).count()
+        await shot('45_my_shop')
+        await page.get_by_label('حبوب (حنطة وشعير وذرة): 2 سعر').filter(visible=True).first.click(); await page.wait_for_timeout(1200)
+        oats = page.get_by_text('شوفان', exact=True).filter(visible=True).first
+        await oats.scroll_into_view_if_needed()
+        card = page.locator('div').filter(has=page.get_by_text('شوفان', exact=True)).filter(has=page.get_by_text('بذور', exact=True)).last
+        await card.get_by_text('بذور', exact=True).first.click(); await page.wait_for_timeout(300)
+        await page.get_by_label('سعر شوفان بذور').fill('3200')
+        await page.get_by_text('احفظ (3)', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('حُفظ 3 سعر.', exact=True).filter(visible=True).count(), 'prices saved'
+        await shot('46_shop_prices')
+        await page.get_by_text('→ متجري', exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(1200)
+        assert await page.get_by_text('يبيع حبوب (حنطة وشعير وذرة): بذور (3 أصناف)', exact=False).filter(visible=True).count(), 'summary updated by itself'
 
         real = [e for e in errors if 'favicon' not in e and 'open-meteo' not in e and 'status of 429' not in e]
         print('ERRORS:', real[:10])

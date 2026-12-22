@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { Advice, Level } from '../content/agroWeather';
 import { colors } from '../lib/theme';
 import { REFRESH_MS, SOURCE_LABEL, getWeather, windFrom, type Weather } from '../lib/weather';
-import { Card, Confidence, H2, P } from './ui';
+import { Card, Confidence, Explain, H2, P } from './ui';
 
 const LEVEL: Record<Level, { bg: string; ink: string; mark: string }> = {
   bad: { bg: '#FBE4E0', ink: '#8E2A1B', mark: '!' },
@@ -138,7 +138,7 @@ export function WeatherCard({ lat, lon, title, place, advise, limit }: {
               ? `لقطة محفوظة ${ago(w.fetchedAt)} من MET Norway، لأن صفحة التجربة لا تتصل بمواقع خارجية. في التطبيق تتحدث كل 15 دقيقة.`
               : `${stale ? 'آخر بيانات محفوظة، بلا إنترنت الآن' : 'محدّث'} ${ago(w.fetchedAt)} · المصدر: ${SOURCE_LABEL[w.source]}${w.source === 'open-meteo' ? ' · CC BY 4.0' : ''}`}
           </P>
-          <P small muted>توقعات نماذج جوية لمنطقتك (دقة نحو 1–10 كم)، لا قياس من داخل أرضك. محطة أو حساس في الأرض يعطي دقة أعلى.</P>
+          <Explain title="عن دقة الطقس"><P small>توقعات نماذج جوية لمنطقتك (دقة نحو 1–10 كم)، لا قياس من داخل أرضك. محطة أو حساس في الأرض يعطي دقة أعلى.</P></Explain>
         </>
       ) : null}
     </Card>

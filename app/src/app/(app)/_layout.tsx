@@ -28,6 +28,9 @@ export default function AppTabs() {
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, minHeight: 60 },
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        // Leaving a section takes it back to its list: «أرضي» opens all the lands, not the last land seen.
+        // (Tapping the section you are already in does the same.)
+        popToTopOnBlur: true,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'الرئيسية', tabBarIcon: ({ color }) => <TabIcon name="home" color={String(color)} /> }} />
@@ -39,6 +42,9 @@ export default function AppTabs() {
       <Tabs.Screen name="money" options={{ title: 'حساباتي', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="money" color={String(color)} /> }} />
       <Tabs.Screen name="diagnose" options={{ title: 'صوّر المشكلة', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="camera" color={String(color)} /> }} />
       <Tabs.Screen name="ask" options={{ title: 'اسأل بيدر', href: wide && hasFarm ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="mic" color={String(color)} /> }} />
+      <Tabs.Screen name="shop" options={{ title: 'متجري', href: profile?.role === 'seller' ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="shop" color={String(color)} /> }} />
+      {/* The directory of sellers, vets and agronomists: in the side menu on computers; on phones from the home screen and the land page. */}
+      <Tabs.Screen name="sellers" options={{ title: 'البائعون والمختصون', href: wide && profile?.role !== 'admin' ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="people" color={String(color)} /> }} />
       <Tabs.Screen name="admin" options={{ title: 'الإدارة', href: isAdmin ? undefined : null, tabBarIcon: ({ color }) => <TabIcon name="admin" color={String(color)} /> }} />
       <Tabs.Screen name="guide" options={{ title: 'الدليل', href: null }} />
       <Tabs.Screen name="a/[id]" options={{ href: null }} />

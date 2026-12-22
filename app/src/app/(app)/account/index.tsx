@@ -16,7 +16,7 @@ import { colors, alignRight } from '../../../lib/theme';
 import { errorText } from '../../../lib/useLoad';
 
 const VERIFY = { verified: 'موثّق', pending: 'قيد المراجعة', rejected: 'مرفوض — أعد الإرسال', none: 'غير موثّق' } as const;
-const ROLE = { member: '', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع مستلزمات', admin: 'الإدارة' } as const;
+const ROLE = { member: '', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع بذور وأشتال', admin: 'الإدارة' } as const;
 
 export default function Account() {
   const { profile, refreshProfile, signOut } = useAuth();
@@ -77,8 +77,9 @@ export default function Account() {
 
       {isPro ? (
         <SettingsGroup title="عملي">
-          <SettingsRow icon="badge" tint={colors.green} title="التوثيق المهني" value={VERIFY[profile.verification_status]} href="/account/verification" />
-          {profile.verification_status === 'verified' ? (
+          <SettingsRow icon="badge" tint={colors.green} title={profile.role === 'seller' ? 'توثيق المتجر' : 'التوثيق المهني'} value={VERIFY[profile.verification_status]} href="/account/verification" />
+          {profile.role === 'seller' ? <SettingsRow icon="leaf" tint={colors.green} title="متجري وأسعاري" value="الموقع والخدمات وما تبيعه" href="/shop" /> : null}
+          {profile.verification_status === 'verified' && profile.role !== 'seller' ? (
             <SettingsRow icon="bell" tint={colors.wheat} title="متاح لاستقبال الطلبات" value={profile.available ? 'تصلك الطلبات الجديدة' : 'لا تصلك طلبات جديدة'}
               right={<Switch value={profile.available} onValueChange={setAvailable} accessibilityLabel="متاح لاستقبال الطلبات" />} />
           ) : null}

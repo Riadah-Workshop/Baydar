@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Land3D, pinColor, type Stage3D } from '../../../../components/Land3D';
-import { Banner, Button, Card, Chip, Columns, Confidence, H1, H2, Loading, P, Screen } from '../../../../components/ui';
+import { Banner, Button, Card, Chip, Columns, Confidence, Explain, H1, H2, Loading, P, Screen } from '../../../../components/ui';
 import { useContentWidth } from '../../../../lib/layout';
 import { recommend } from '../../../../content/crops';
 import { AGRO, dateWords, makePlan } from '../../../../content/planting';
@@ -53,7 +53,7 @@ export default function LandPlan() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>مجسم {m.land.name}</H1>
-      <P small muted>اختر المحصول، ثم انتقل بين الخطوات لترى الأرض قبل وبعد. اسحب المجسم لتدويره.</P>
+      <Explain title="كيف أستخدم المجسم؟"><P small>اختر المحصول، ثم انتقل بين الخطوات لترى الأرض قبل وبعد. اسحب المجسم لتدويره.</P></Explain>
 
       <Columns flex={[3, 2]}>
       <>
@@ -93,7 +93,7 @@ export default function LandPlan() {
             <P small>المساحة {Math.round(plan.areaM2).toLocaleString('ar')} م² ({plan.dunam.toFixed(1)} دونم) · الميل {plan.slopePct.toFixed(1)}% · فرق الارتفاع {Math.round(plan.relief)} م</P>
             <P><Text style={{ fontWeight: '700' }}>اتجاه الخطوط: {plan.rowText}. </Text>{plan.rowReason}</P>
             {plan.warnings.map((x) => <Banner key={x} text={x} />)}
-            <P small muted>الارتفاعات من نموذج Copernicus الأوروبي (دقة 90 م){plan.elevSource === 'snapshot' ? '، محفوظة لصفحة التجربة' : ''}.</P>
+            <Explain title="من أين الارتفاعات؟"><P small>الارتفاعات من نموذج Copernicus الأوروبي (دقة 90 م){plan.elevSource === 'snapshot' ? '، محفوظة لصفحة التجربة' : ''}.</P></Explain>
           </Card>
 
           <Card style={{ borderColor: colors.green, borderWidth: 2 }}>
@@ -147,7 +147,7 @@ export default function LandPlan() {
               );
             })}
             <Confidence value={Math.min(plan.confidence, rec.confidence)} source={plan.sources} />
-            <P small muted>خطة أولية من بيانات أرضك والطقس والمراجع. المهندس الزراعي يراجعها على الأرض، خاصة السماد حسب تحليل التربة.</P>
+            <Explain title="عن هذه الخطة"><P small>خطة أولية من بيانات أرضك والطقس والمراجع. المهندس الزراعي يراجعها على الأرض، خاصة السماد حسب تحليل التربة.</P></Explain>
           </Card>
 
           <Button title="اطلب مهندساً زراعياً لمراجعة الخطة" variant="secondary"

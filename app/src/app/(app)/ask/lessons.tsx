@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Card, Chip, H1, P, Screen } from '../../../components/ui';
+import { Button, Card, Chip, Explain, H1, P, Screen } from '../../../components/ui';
 import { GROUP_LABEL, buildLessons, type Lesson } from '../../../content/lessons';
 import { useAuth } from '../../../lib/auth';
 import { colors } from '../../../lib/theme';
@@ -26,7 +26,7 @@ export default function Lessons() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>الدروس المسموعة</H1>
-      <P muted>دروس قصيرة من إرشادات بيدر، يقرؤها الهاتف بصوت عالٍ. تعمل بلا إنترنت ودون تكلفة.</P>
+      <Explain title="عن الدروس المسموعة"><P small>دروس قصيرة من إرشادات بيدر، يقرؤها الهاتف بصوت عالٍ. تعمل بلا إنترنت ودون تكلفة.</P></Explain>
       {groups.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="الكل" selected={!group} onPress={() => setGroup(null)} />

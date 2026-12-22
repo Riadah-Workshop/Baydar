@@ -1,3 +1,4 @@
+import type { CropType, Form } from '../../content/catalog';
 export type AppRole = 'member' | 'vet' | 'agronomist' | 'seller' | 'admin';
 export type VerificationStatus = 'none' | 'pending' | 'verified' | 'rejected';
 export type Irrigation = 'rainfed' | 'well' | 'river' | 'drip';
@@ -241,6 +242,7 @@ export type DiagnosisResult = {
   report_to_authorities: boolean;
   expert: 'vet' | 'agronomist' | null;
   summary: string;
+  land_uses?: { what: string; how: string; duration: string }[]; // plants: what the land can give, how, how long
 };
 export type Diagnosis = {
   id: string;
@@ -263,3 +265,39 @@ export type DiagnoseInput = Pick<Diagnosis, 'subject' | 'label' | 'note'> & Part
 
 // --- Ask Baydar
 export type Question = { id: string; owner_id: string; question: string; answer: string; spoken: boolean; created_at: string };
+
+// --- Sellers of seeds, seedlings and flowers (shop + price list from the crop catalog)
+export type ShopService = 'delivery' | 'fertilizer' | 'pesticides' | 'irrigation' | 'tools' | 'advice' | 'nursery' | 'grafting' | 'landscaping' | 'soil_test';
+export type SellerShop = {
+  seller_id: string;
+  shop_name: string;
+  country: string | null;
+  governorate: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  contact_phone: string | null; // the shop's number, shown to farmers on purpose
+  whatsapp: boolean;
+  hours: string | null;
+  services: ShopService[];
+  about: string | null;
+  updated_at: string;
+};
+export type SellerShopInput = Omit<SellerShop, 'seller_id' | 'updated_at'>;
+export type PriceItem = {
+  id: string;
+  seller_id: string;
+  item_code: string;
+  crop_type: CropType;
+  form: Form;
+  name: string;
+  price: number | null;
+  unit: string | null;
+  currency: Currency | null;
+  active: boolean;
+};
+export type PriceInput = Pick<PriceItem, 'item_code' | 'crop_type' | 'form' | 'name' | 'price' | 'unit' | 'currency'>;
+export type ShopWithPrices = { shop: SellerShop; prices: PriceItem[] };
+export type ShopFilter = { country?: string | null; type?: CropType | null; item?: string | null };
+/** Verified vets and agronomists anyone signed in may see (no phone numbers: those come after a request is accepted). */
+export type Professional = { id: string; full_name: string; role: 'vet' | 'agronomist'; governorate: string | null; village: string | null; available: boolean };

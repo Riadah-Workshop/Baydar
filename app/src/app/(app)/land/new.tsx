@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Chip, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
+import { Banner, Button, Chip, Explain, Field, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { ZONES, govPoint } from '../../../content/governorates';
 import { regionZone } from '../../../content/places';
 import { PlacePicker } from '../../../components/PlacePicker';
@@ -116,7 +116,7 @@ function LandForm({ initial }: { initial?: Land }) {
       <Field label="القرية (اختياري)" value={village} onChangeText={setVillage} />
       <Button title={point ? 'تم تحديد موقع الأرض ✓ (اضغط لتحديثه)' : 'حدد موقع الأرض من هاتفي (اختياري)'} variant="secondary"
         onPress={async () => { setLocMsg(null); const r = await pickLocation(); if (r.ok) setPoint(r.point); setLocMsg(r.message); }} />
-      {locMsg ? <P small muted>{locMsg}</P> : <P small muted>قف في أرضك واضغط الزر ليكون الطقس والتوصيات لأرضك بالضبط. بدونه نستخدم طقس مركز المحافظة.</P>}
+      {locMsg ? <P small muted>{locMsg}</P> : <Explain title="لماذا أحدد موقعي الآن؟"><P small>قف في أرضك واضغط الزر ليكون الطقس والتوصيات لأرضك بالضبط. بدونه نستخدم طقس مركز المحافظة.</P></Explain>}
       <H2>حدود الأرض على الخريطة</H2>
       {shape.length >= 3 ? (
         <>
@@ -127,7 +127,7 @@ function LandForm({ initial }: { initial?: Land }) {
       ) : (
         <>
           <Button title="🗺 حدّد زوايا الأرض الأربع على الخريطة" variant="secondary" onPress={() => setMapOpen(true)} />
-          <P small muted>لست في أرضك الآن؟ اضغط على زواياها الأربع على صورة القمر الصناعي، فنحسب المساحة ونحدد موقعها.</P>
+          <Explain title="لست في أرضك الآن؟"><P small>لست في أرضك الآن؟ اضغط على زواياها الأربع على صورة القمر الصناعي، فنحسب المساحة ونحدد موقعها.</P></Explain>
         </>
       )}
       <BoundaryPicker visible={mapOpen} title={name.trim() || 'أرض جديدة'} center={mapCenter.c} zoom={mapCenter.z} initial={shape}

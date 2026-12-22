@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Badge, Banner, Button, Card, Chip, Field, H1, H2, P, Row, Screen } from '../../../components/ui';
+import { Badge, Banner, Button, Card, Chip, Explain, Field, H1, H2, P, Row, Screen } from '../../../components/ui';
 import { CLIMATES, GROUPS, monthsText, plantsFor, type PlantGroup } from '../../../content/plants';
 import { climateOf, countryOf, type Climate } from '../../../content/places';
 import { api } from '../../../lib/api';
@@ -67,7 +67,7 @@ export default function PlantGuide() {
           </Row>
         </Card>
       ))}
-      <P small muted>المواعيد تقريبية لمزرعة نموذجية في هذا المناخ، وتتقدم أو تتأخر أسبوعين حسب الارتفاع والسنة. الإرشاد الزراعي في منطقتك هو المرجع الأخير.</P>
+      <Explain title="عن المواعيد"><P small>المواعيد تقريبية لمزرعة نموذجية في هذا المناخ، وتتقدم أو تتأخر أسبوعين حسب الارتفاع والسنة. الإرشاد الزراعي في منطقتك هو المرجع الأخير.</P></Explain>
     </Screen>
   );
 }

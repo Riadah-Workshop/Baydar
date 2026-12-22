@@ -16,7 +16,13 @@ import { useAuth } from '../../lib/auth';
 import { useLoad } from '../../lib/useLoad';
 import { colors, alignRight } from '../../lib/theme';
 
-const ROLE_LABEL = { member: 'مزارع / مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع', admin: 'مدير المنصة' } as const;
+const ROLE_LABEL = { member: 'مزارع / مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع بذور وأشتال', admin: 'مدير المنصة' } as const;
+/** The five roles of Baydar: a member is a farmer, a livestock keeper, or both. */
+function roleLabel(p: { role: keyof typeof ROLE_LABEL; farms: boolean; raises_livestock: boolean; keeps_poultry: boolean }) {
+  if (p.role !== 'member') return ROLE_LABEL[p.role];
+  const keeper = p.raises_livestock || p.keeps_poultry;
+  return p.farms && keeper ? 'مزارع ومربي مواشي' : p.farms ? 'مزارع' : 'مربي مواشي ودواجن';
+}
 
 export default function Home() {
   const { profile } = useAuth();
@@ -63,10 +69,18 @@ export default function Home() {
       <View style={{ gap: 4 }}>
         <P muted>أهلاً {profile.full_name}</P>
         <H1>{MONTHS[month]}</H1>
-        <Badge label={ROLE_LABEL[profile.role]} />
+        <Badge label={roleLabel(profile)} />
       </View>
 
       {api.mode === 'demo' ? <Banner tone="good" text="نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط." /> : null}
+      {profile.role === 'seller' ? (
+        <Card onPress={() => router.push('/shop')} style={{ backgroundColor: colors.green, borderColor: colors.green }}>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', ...alignRight }}>متجري</Text>
+          <Text style={{ color: '#E8F0EA', ...alignRight }}>{profile.verification_status === 'verified'
+            ? 'متجرك يظهر للمزارعين. حدّث أسعارك وما تبيعه.'
+            : 'جهّز متجرك وأسعارك الآن، ويظهر للمزارعين بعد التوثيق.'}</Text>
+        </Card>
+      ) : null}
       {isPro && profile.verification_status !== 'verified' ? (
         <Card onPress={() => router.push('/account')}>
           <Banner tone="warn" text={profile.verification_status === 'rejected' ? 'رُفض طلب التوثيق. راجع حسابك.' : 'حسابك قيد المراجعة. أضف رقم ترخيصك من «حسابي» ليصلك أول طلب.'} />
@@ -153,6 +167,18 @@ export default function Home() {
           </Row>
         </Card>
         </>
+      ) : null}
+
+      {profile.role === 'member' && (profile.farms || profile.raises_livestock || profile.keeps_poultry) ? (
+        <Card onPress={() => router.push('/sellers')}>
+          <Row>
+            <Text style={{ fontSize: 34 }}>🏪</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <H2>البائعون والمختصون قربك</H2>
+              <P small>بائعو البذور والأشتال والورود بأسعارهم ومواقعهم، والأطباء البيطريون والمهندسون الزراعيون.</P>
+            </View>
+          </Row>
+        </Card>
       ) : null}
 
       {profile.role === 'member' ? <RemindersCard profile={profile} /> : null}

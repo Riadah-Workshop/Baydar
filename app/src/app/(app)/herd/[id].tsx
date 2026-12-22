@@ -6,7 +6,7 @@ import { QrCode } from '../../../components/QrCode';
 import { animalLink } from '../../../lib/animalLink';
 import { idMethodName } from '../../../content/animalGuide';
 import { breedInfo } from '../../../content/breeds';
-import { Badge, Banner, Button, Card, Chip, Confidence, Divider, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
+import { Badge, Banner, Button, Card, Chip, Confidence, Divider, Explain, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { MONTHS, seasonIndex } from '../../../content/crops';
 import { HOLSTEIN, VACCINES, ageLabel, expectedMilk, isHolstein, milkAdvice, speciesInfo } from '../../../content/livestock';
 import { parseNumber, toLatinDigits } from '../../../lib/phone';
@@ -122,7 +122,7 @@ export default function AnimalDetail() {
             <H2>الوسم</H2>
             <P small>{idMethodName(a.id_method ?? 'ear_tag')}{a.tag_color ? ` · ${a.tag_color}` : ''}</P>
             {a.eid ? <P small>الرقم الإلكتروني: {a.eid}</P> : null}
-            <P small muted>اطبع هذا الرمز والصقه على القلادة أو بطاقة الحظيرة: مسحه بالكاميرا يفتح هذا السجل.</P>
+            <Explain title="ما فائدة هذا الرمز؟"><P small>اطبع هذا الرمز والصقه على القلادة أو بطاقة الحظيرة: مسحه بالكاميرا يفتح هذا السجل.</P></Explain>
           </View>
         </Row>
         <Button title="🖨 اطبع ملصق هذا الحيوان" variant="secondary" onPress={() => router.push({ pathname: '/herd/labels', params: { ids: a.id } })} />
@@ -131,7 +131,7 @@ export default function AnimalDetail() {
       {dairy ? (
         <Card>
           <H2>حليب هذه البقرة</H2>
-          {milkTip ? <Banner tone={milkTip.level === 'warn' ? 'warn' : 'good'} text={milkTip.text} /> : <P small muted>سجّل حليب كل يوم لنقارنه بالمتوقع لبقرة هولندية في مثل مرحلتها.</P>}
+          {milkTip ? <Banner tone={milkTip.level === 'warn' ? 'warn' : 'good'} text={milkTip.text} /> : <Explain title="كيف نقارن الحليب؟"><P small>سجّل حليب كل يوم لنقارنه بالمتوقع لبقرة هولندية في مثل مرحلتها.</P></Explain>}
           {milkEvents.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 90 }} accessibilityLabel={`آخر ${milkEvents.length} أيام من الحليب`}>
               {[...milkEvents].reverse().map((e) => {

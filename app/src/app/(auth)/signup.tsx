@@ -12,21 +12,25 @@ import { COUNTRIES, normalizePhone } from '../../lib/phone';
 import { colors } from '../../lib/theme';
 import { errorText } from '../../lib/useLoad';
 
-// 'seller' stays a valid role in the database, but it has no screens yet, so sign-up does not offer it.
-// Add it back here once the seller screens exist.
-type Who = 'member' | 'poultry' | 'vet' | 'agronomist';
-const WHO: { id: Who; title: string; sub: string }[] = [
-  { id: 'member', title: 'مزارع أو مربي مواشي', sub: 'أدير أرضي أو قطيعي' },
-  { id: 'poultry', title: 'صاحب مدجنة بياض أو فقاسة', sub: 'أتابع العنابر وإنتاج البيض والتفقيس' },
-  { id: 'vet', title: 'طبيب بيطري', sub: 'أستقبل طلبات المعالجة' },
-  { id: 'agronomist', title: 'مهندس زراعي', sub: 'أستقبل طلبات الاستشارة' },
+// The five roles of Baydar. Farmers and livestock keepers are both "member" accounts (they may do both);
+// vets, agronomists and seed sellers are reviewed by the admin before farmers see them.
+type Who = 'farmer' | 'keeper' | 'vet' | 'agronomist' | 'seller';
+const WHO: { id: Who; title: string; sub: string; emoji: string }[] = [
+  { id: 'farmer', title: 'مزارع', sub: 'أزرع أرضاً: حبوب، خضار، فواكه، ورود…', emoji: '🌾' },
+  { id: 'keeper', title: 'مربي مواشي ودواجن', sub: 'أغنام، ماعز، أبقار، إبل، دواجن، فقاسات', emoji: '🐑' },
+  { id: 'vet', title: 'طبيب بيطري', sub: 'أستقبل طلبات المعالجة', emoji: '🩺' },
+  { id: 'agronomist', title: 'مهندس زراعي', sub: 'أستقبل طلبات الاستشارة', emoji: '👨‍🌾' },
+  { id: 'seller', title: 'بائع بذور وأشتال وورود', sub: 'أعرض متجري وموقعه وأسعاري', emoji: '🏪' },
 ];
+const isMember = (w: Who) => w === 'farmer' || w === 'keeper';
 
 export default function SignUp() {
   const [step, setStep] = useState(1);
-  const [who, setWho] = useState<Who>('member');
+  const [who, setWhoRaw] = useState<Who>('farmer');
   const [farms, setFarms] = useState(true);
   const [live, setLive] = useState(false);
+  // picking a role ticks its main activity; the farmer can tick the others too
+  const setWho = (w: Who) => { setWhoRaw(w); if (w === 'farmer') { setFarms(true); } if (w === 'keeper') { setLive(true); setFarms(false); } };
   const [poultry, setPoultry] = useState(false);
   const [name, setName] = useState('');
   const [siteCountry] = useSiteCountry();
@@ -50,14 +54,14 @@ export default function SignUp() {
 
   const next = () => {
     setError(null);
-    if (step === 2 && who === 'member' && !farms && !live && !poultry) { setError('اختر نشاطاً واحداً على الأقل.'); return; }
+    if (step === 2 && isMember(who) && !farms && !live && !poultry) { setError('اختر نشاطاً واحداً على الأقل.'); return; }
     if (step === 3) {
       if (name.trim().length < 2) { setError('اكتب اسمك.'); return; }
       if (!gov) { setError('اختر المحافظة.'); return; }
     }
-    setStep(step === 1 && who !== 'member' ? 3 : step + 1);
+    setStep(step === 1 && !isMember(who) ? 3 : step + 1);
   };
-  const back = () => { setError(null); if (step === 1) router.back(); else setStep(step === 3 && who !== 'member' ? 1 : step - 1); };
+  const back = () => { setError(null); if (step === 1) router.back(); else setStep(step === 3 && !isMember(who) ? 1 : step - 1); };
 
   const submit = async () => {
     setError(null);
@@ -68,9 +72,9 @@ export default function SignUp() {
     if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
     if (!agree) { setError('يجب الموافقة على سياسة الخصوصية وشروط الاستخدام.'); return; }
     const meta: SignUpMeta = {
-      country, full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: who === 'poultry' ? 'member' : who,
-      farms: who === 'member' ? farms : false, raises_livestock: who === 'member' ? live : false,
-      keeps_poultry: who === 'poultry' || (who === 'member' && poultry),
+      country, full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: isMember(who) ? 'member' : who,
+      farms: isMember(who) ? farms : false, raises_livestock: isMember(who) ? live : false,
+      keeps_poultry: isMember(who) && poultry,
       ...(id.method === 'email' && contactE164 ? { contact_phone: contactE164 } : {}),
     };
     setBusy(true);
@@ -96,11 +100,18 @@ export default function SignUp() {
           {WHO.map((w) => (
             <Card key={w.id} onPress={() => setWho(w.id)} accessibilityLabel={w.title}
               style={who === w.id ? { borderColor: colors.green, borderWidth: 2, backgroundColor: colors.greenTint } : undefined}>
-              <H2>{w.title}</H2>
-              <P small muted>{w.sub}</P>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Text style={{ fontSize: 30 }}>{w.emoji}</Text>
+                <View style={{ flex: 1 }}>
+                  <H2>{w.title}</H2>
+                  <P small muted>{w.sub}</P>
+                </View>
+              </View>
             </Card>
           ))}
-          {who !== 'member' && who !== 'poultry' ? <P small muted>حسابات المختصين والبائعين تُراجع قبل التفعيل: سنطلب رقم ترخيصك بعد التسجيل.</P> : null}
+          {!isMember(who) ? <P small muted>{who === 'seller'
+            ? 'حسابات البائعين تُراجع قبل أن تظهر للمزارعين: سنطلب رقم السجل التجاري أو رخصة المحل بعد التسجيل.'
+            : 'حسابات المختصين تُراجع قبل التفعيل: سنطلب رقم بطاقة النقابة بعد التسجيل.'}</P> : null}
           <Button title="متابعة" onPress={next} />
         </>
       )}
