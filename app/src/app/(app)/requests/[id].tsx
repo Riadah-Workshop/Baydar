@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { ReportBlock } from '../../../components/ReportBlock';
 import { Badge, Banner, Button, Card, Chip, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -36,6 +37,7 @@ export default function RequestDetail() {
   const { r, contact, messages, animal } = data;
   const amRequester = r.requester_id === userId;
   const amAssignee = r.assignee_id === userId;
+  const otherId = amRequester ? r.assignee_id : amAssignee ? r.requester_id : null;
   const canAccept = r.status === 'open' && !amRequester && (profile?.role === r.kind) && profile?.verification_status === 'verified';
 
   const act = async (fn: () => Promise<void>, done?: string) => {
@@ -104,6 +106,8 @@ export default function RequestDetail() {
           }} />
         </Card>
       ) : null}
+
+      {contact && otherId ? <ReportBlock userId={otherId} name={contact.full_name} context="request" requestId={r.id} onBlocked={reload} /> : null}
 
       {(amAssignee || amRequester) && r.status === 'accepted' ? <Button title="أنهِ الطلب" variant="secondary" onPress={() => act(() => api.closeRequest(r.id), 'اكتمل الطلب.')} /> : null}
       {amRequester && r.status === 'closed' ? (

@@ -6,7 +6,7 @@ import { secureStorage } from '../secureStorage';
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis, Question, PriceItem, Professional, SellerShop,
+  AdminStats, Animal, AnimalEvent, AuditEntry, Broadcast, Contact, Land, Message, Profile, ServiceRequest, HatchBatch, PoultryHouse, PoultryLog, LandPoint, MoneyEntry, Diagnosis, Question, PriceItem, Professional, SellerShop, AbuseReport, BlockedUser,
 } from './types';
 import { isEmail } from '../login';
 
@@ -609,6 +609,34 @@ export function createSupabaseBackend(): Backend {
     async listProfessionals(role) {
       return run(sb.from('professionals').select('id,full_name,role,governorate,village,available').eq('role', role).order('full_name')) as Promise<Professional[]>;
     },
+
+    async reportUser(input) {
+      const reporter_id = await uid();
+      const { error } = await sb.from('abuse_reports').insert({ ...input, reporter_id });
+      // the same report is already waiting for the admins: nothing more to do
+      if (error && (error as { code?: string }).code !== '23505') throw toAppError(error);
+    },
+    async blockUser(userId) {
+      const blocker_id = await uid();
+      await run(sb.from('user_blocks').upsert({ blocker_id, blocked_id: userId }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }));
+    },
+    async unblockUser(userId) {
+      const blocker_id = await uid();
+      await run(sb.from('user_blocks').delete().eq('blocker_id', blocker_id).eq('blocked_id', userId));
+    },
+    async listBlocked() {
+      return ((await run(sb.rpc('my_blocks'))) ?? []) as BlockedUser[];
+    },
+
+    async adminListReports() {
+      const list = (await run(sb.from('abuse_reports').select('*').eq('status', 'open').order('created_at').limit(200))) as AbuseReport[];
+      if (!list.length) return [];
+      const ids = [...new Set(list.flatMap((r) => [r.reporter_id, r.reported_id]))];
+      const people = (await run(sb.from('profiles').select('id,full_name,suspended').in('id', ids))) as { id: string; full_name: string; suspended: boolean }[];
+      const by = new Map(people.map((p) => [p.id, p]));
+      return list.map((r) => ({ ...r, reporter_name: by.get(r.reporter_id)?.full_name, reported_name: by.get(r.reported_id)?.full_name, reported_suspended: by.get(r.reported_id)?.suspended }));
+    },
+    async adminResolveReport(id) { await run(sb.rpc('admin_resolve_report', { p_report: id })); },
 
     async adminStats() { return run(sb.rpc('admin_stats')) as Promise<AdminStats>; },
     async adminListUsers({ pendingOnly, search }) {

@@ -1,16 +1,19 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
+import { ReportBlock } from '../../../components/ReportBlock';
 import { ShopContact } from '../../../components/ShopContact';
 import { Badge, Banner, Button, Card, H1, H2, Loading, P, Screen } from '../../../components/ui';
 import { FORMS, TYPES, itemByCode } from '../../../content/catalog';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
 import { SERVICES, priceText, shopSummary } from '../../../lib/shop';
 import { useLoad } from '../../../lib/useLoad';
 
 /** One shop: what the app says about it, how to reach it, and its full price list by type of planting. */
 export default function ShopPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { userId } = useAuth();
   const { data, loading, error } = useLoad(() => api.getShop(id!), [id]);
   if (loading && !data) return <Screen><Loading /></Screen>;
   if (!data) return <Screen><Button title="→ رجوع" variant="ghost" onPress={() => router.back()} /><Banner tone="bad" text={error ?? 'المتجر غير موجود أو لم يُوثّق بعد.'} /></Screen>;
@@ -42,6 +45,7 @@ export default function ShopPage() {
       })}
       {!prices.length ? <P muted>لم يضف البائع أسعاراً بعد. اتصل به لتسأل.</P> : null}
       <P small muted>آخر تحديث: {shop.updated_at.slice(0, 10)}</P>
+      {shop.seller_id !== userId ? <ReportBlock userId={shop.seller_id} name={shop.shop_name} context="shop" onBlocked={() => router.back()} /> : null}
     </Screen>
   );
 }
