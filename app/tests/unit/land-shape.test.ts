@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapHtml, parseMapMsg } from '../../src/components/map/mapHtml';
-import { areaDunam, centroid, contains, duplicateText, googleMapsUrl, googlePinUrl, landKml, orderCorners, sameLand, sidesM, type Boundary } from '../../src/lib/landShape';
+import { areaDunam, centroid, contains, duplicateText, googleCornersUrl, googleMapsUrl, googlePinUrl, landKml, orderCorners, sameLand, sidesM, type Boundary } from '../../src/lib/landShape';
 
 // about 100 m x 100 m near Hasakah (same field as the database test)
 const north: Boundary = [[36.5, 40.75], [36.5, 40.75112], [36.5009, 40.75112], [36.5009, 40.75]];
@@ -43,6 +43,30 @@ describe('land shape', () => {
     expect(k.match(/40\.750000,36\.500000,0/g)!.length).toBe(3);    // first corner closes the ring + its pin
     expect(k).toContain('حقل &lt;تجربة&gt; &amp; ماء');
   });
+  it('the Google Earth file shows every corner, each side\'s length and the area', () => {
+    const k = landKml('حقل', north);
+    for (let i = 1; i <= 4; i++) expect(k).toContain(`<name>${i}</name><description>الزاوية ${i}:`);
+    const sides = sidesM(north).map((x) => `<name>${Math.round(x)} م</name>`);
+    for (const s of sides) expect(k).toContain(s);
+    expect(k).toContain(`<name>${areaDunam(north)} دونم</name>`);
+    expect(k).toContain('المحيط');
+  });
+  it('all corners together in Google Maps: a closed walk through 4 corners (3 stops between, the phone limit)', () => {
+    const g = googleCornersUrl(north);
+    expect(g.shown).toBe(4);
+    const u = new URL(g.url);
+    expect(u.origin + u.pathname).toBe('https://www.google.com/maps/dir/');
+    expect(u.searchParams.get('api')).toBe('1');
+    expect(u.searchParams.get('origin')).toBe('36.50000,40.75000');
+    expect(u.searchParams.get('destination')).toBe('36.50000,40.75000'); // back to the first corner
+    expect(u.searchParams.get('waypoints')!.split('|')).toHaveLength(3);
+    expect(u.searchParams.get('travelmode')).toBe('walking');
+    const six: Boundary = [...north, [36.5012, 40.7516], [36.5014, 40.7505]];
+    const g6 = googleCornersUrl(six);
+    expect(g6.shown).toBe(5);
+    expect(new URL(g6.url).searchParams.get('waypoints')!.split('|')).toHaveLength(3);
+    expect(new URL(g6.url).searchParams.get('destination')).toBe('36.50120,40.75160');
+  });
 });
 
 describe('map page', () => {
@@ -52,5 +76,11 @@ describe('map page', () => {
     expect(parseMapMsg(JSON.stringify({ source: 'baydar-map', type: 'points', points: north }))).toEqual({ source: 'baydar-map', type: 'points', points: north });
     expect(parseMapMsg('{"type":"points"}')).toBeNull();
     expect(parseMapMsg('not json')).toBeNull();
+  });
+  it('measures like a measuring tool, and only looks in view mode', () => {
+    const edit = mapHtml({ center: [36.5, 40.75], zoom: 16, points: north, others: [], max: 4 });
+    expect(edit).toContain('id="undo"'); expect(edit).toContain("className: 'len'"); expect(edit).toContain("className: 'area'");
+    const view = mapHtml({ center: [36.5, 40.75], zoom: 16, points: north, others: [], max: 4, view: true });
+    expect(view).not.toContain('id="undo"'); expect(view).toContain('"view":true');
   });
 });

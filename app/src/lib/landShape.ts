@@ -84,24 +84,58 @@ export const googleMapsUrl = (c: Corner) => `https://www.google.com/maps/@?api=1
 /** Opens one corner as a pin in Google Maps (and in the Google Maps app on phones). */
 export const googlePinUrl = (c: Corner) => `https://www.google.com/maps/search/?api=1&query=${ll(c)}`;
 
+/**
+ * All the corners together in Google Maps. A Google Maps link cannot draw a shape, so the corners go in as the
+ * stops of a walk: each corner shows as a lettered point (A, B, C…) on the map, and the lines between them are
+ * walking routes, not the land's edges. Google allows 3 stops in between on phones, so a 4-corner land is shown
+ * as a closed loop (back to the first corner) and a 5-corner land open; larger lands show their first 5 corners.
+ */
+export function googleCornersUrl(b: Boundary): { url: string; shown: number } {
+  const pts = b.slice(0, 5);
+  const closed = pts.length <= 4;
+  const dest = closed ? pts[0] : pts[pts.length - 1];
+  const mid = closed ? pts.slice(1) : pts.slice(1, -1);
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${ll(pts[0])}&destination=${ll(dest)}`
+    + (mid.length ? `&waypoints=${mid.map(ll).join('%7C')}` : '') + '&travelmode=walking';
+  return { url, shown: pts.length };
+}
+
 const esc = (s: string) => s.replace(/[<>&"']/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[ch]!);
-/** The land as a KML file: Google Earth (phone, web or desktop) and Google My Maps open it with the exact boundary. */
+/**
+ * The land as a KML file: Google Earth (phone, web or desktop) and Google My Maps open it with the exact boundary,
+ * every corner as a numbered point with its coordinates, each side's length on it, and the area in the middle.
+ */
 export function landKml(name: string, b: Boundary, note = ''): string {
-  const ring = [...b, b[0]].map((p) => `${p[1].toFixed(6)},${p[0].toFixed(6)},0`).join(' ');
+  const pos = (p: Corner) => `${p[1].toFixed(6)},${p[0].toFixed(6)},0`;
+  const ring = [...b, b[0]].map(pos).join(' ');
+  const sides = sidesM(b);
+  const area = areaDunam(b);
+  const perimeter = Math.round(sides.reduce((a, x) => a + x, 0));
+  const lengthText = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} كم` : `${Math.round(m)} م`);
   const corners = b.map((p, i) => `
-    <Placemark><name>${i + 1}</name><styleUrl>#corner</styleUrl><Point><coordinates>${p[1].toFixed(6)},${p[0].toFixed(6)},0</coordinates></Point></Placemark>`).join('');
+    <Placemark><name>${i + 1}</name><description>الزاوية ${i + 1}: ${p[0].toFixed(6)}, ${p[1].toFixed(6)}</description><styleUrl>#corner</styleUrl><Point><coordinates>${pos(p)}</coordinates></Point></Placemark>`).join('');
+  const lengths = b.map((p, i) => {
+    const q = b[(i + 1) % b.length];
+    return `
+    <Placemark><name>${lengthText(sides[i])}</name><description>الضلع ${i + 1}–${(i + 1) % b.length + 1}</description><styleUrl>#length</styleUrl><Point><coordinates>${pos([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])}</coordinates></Point></Placemark>`;
+  }).join('');
+  const c = centroid(b);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>${esc(name)}</name>
+    <description>${esc(`${note ? `${note} · ` : ''}${b.length} زوايا · المساحة ${area} دونم · المحيط ${perimeter} م · من تطبيق بيدر`)}</description>
     <Style id="land"><LineStyle><color>ff5ab4e5</color><width>3</width></LineStyle><PolyStyle><color>4d5ab4e5</color></PolyStyle></Style>
-    <Style id="corner"><IconStyle><scale>0.8</scale></IconStyle></Style>
+    <Style id="corner"><IconStyle><color>ff5ab4e5</color><scale>1.0</scale></IconStyle><LabelStyle><scale>1.1</scale></LabelStyle></Style>
+    <Style id="length"><IconStyle><scale>0</scale></IconStyle><LabelStyle><color>ffffffff</color><scale>0.9</scale></LabelStyle></Style>
+    <Style id="area"><IconStyle><scale>0</scale></IconStyle><LabelStyle><color>ff5ab4e5</color><scale>1.2</scale></LabelStyle></Style>
     <Placemark>
       <name>${esc(name)}</name>
-      <description>${esc(note || 'من تطبيق بيدر')}</description>
+      <description>${esc(`المساحة ${area} دونم · المحيط ${perimeter} م · الأضلاع ${sides.map((x) => Math.round(x)).join(' / ')} م`)}</description>
       <styleUrl>#land</styleUrl>
       <Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon>
-    </Placemark>${corners}
+    </Placemark>
+    <Placemark><name>${area} دونم</name><styleUrl>#area</styleUrl><Point><coordinates>${pos(c)}</coordinates></Point></Placemark>${corners}${lengths}
   </Document>
 </kml>
 `;

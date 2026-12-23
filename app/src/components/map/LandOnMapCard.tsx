@@ -3,13 +3,14 @@ import { Linking, Text, View } from 'react-native';
 import Svg, { Circle, Polygon, Text as SvgText } from 'react-native-svg';
 import { govPoint } from '../../content/governorates';
 import { api, type Land } from '../../lib/api';
-import { areaDunam, centroid, googleMapsUrl, googlePinUrl, landKml, sidesM, type Boundary, type Corner } from '../../lib/landShape';
+import { areaDunam, centroid, googleCornersUrl, googleMapsUrl, landKml, sidesM, type Boundary, type Corner } from '../../lib/landShape';
 import { myLandPlaces } from '../../lib/myLands';
 import { shareTextFile } from '../../lib/shareFile';
 import { colors, alignRight } from '../../lib/theme';
 import { errorText, useLoad } from '../../lib/useLoad';
-import { Banner, Button, Card, Chip, Explain, H2, P } from '../ui';
+import { Banner, Button, Card, Explain, H2, P } from '../ui';
 import { BoundaryPicker } from './BoundaryPicker';
+import { LandViewer } from './LandViewer';
 
 /** The land's outline drawn to scale, north up. */
 function Outline({ b, size = 150 }: { b: Boundary; size?: number }) {
@@ -38,6 +39,7 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
   const { data: places, reload } = useLoad(() => myLandPlaces(), [land.id, land.latitude, land.longitude]);
   const corners = places?.find((x) => x.id === land.id)?.corners ?? [];
   const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const centre: Corner | null = corners.length >= 3 ? centroid(corners) : land.latitude != null && land.longitude != null ? [land.latitude, land.longitude] : null;
   const g = govPoint(land.governorate);
@@ -71,18 +73,24 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
           </View>
         </View>
       ) : <Explain title="لم تُحدد حدود الأرض بعد"><P small>لم تُحدد حدود هذه الأرض بعد. حدّد زواياها الأربع على الخريطة لتُحسب مساحتها ويُعرف موقعها بالضبط.</P></Explain>}
-      <Button title={corners.length >= 3 ? '🗺 عدّل الحدود على الخريطة' : '🗺 حدّد الأرض على الخريطة'} variant="secondary" onPress={() => setOpen(true)} />
-      {centre ? <Button title="افتح الأرض في خرائط قوقل" variant="secondary" onPress={() => Linking.openURL(googleMapsUrl(centre))} /> : null}
       {corners.length >= 3 ? (
         <>
-          <P small>افتح أي زاوية في قوقل:</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {corners.map((c, i) => <Chip key={i} label={`الزاوية ${i + 1}`} selected={false} onPress={() => Linking.openURL(googlePinUrl(c))} />)}
-          </View>
-          <Button title="ملف الأرض لقوقل إيرث (KML)" variant="ghost" onPress={kml} />
-          <Explain title="ما الفرق بين قوقل وملف KML؟"><P small>خرائط قوقل تفتح الموقع فقط؛ ملف KML يُظهر حدود الأرض كاملة في Google Earth أو My Maps.</P></Explain>
+          <Button title="📐 اعرض كل الزوايا والقياسات على الخريطة" onPress={() => setViewing(true)} />
+          <Button title="📍 كل الزوايا كنقاط في خرائط قوقل" variant="secondary" onPress={() => Linking.openURL(googleCornersUrl(corners).url)} />
+          <Button title="الشكل كاملاً بالقياسات في قوقل إيرث (KML)" variant="secondary" onPress={kml} />
         </>
       ) : null}
+      <Button title={corners.length >= 3 ? '🗺 عدّل الحدود على الخريطة' : '🗺 حدّد الأرض على الخريطة'} variant="secondary" onPress={() => setOpen(true)} />
+      {centre ? <Button title="افتح موقع الأرض في خرائط قوقل (قمر صناعي)" variant="ghost" onPress={() => Linking.openURL(googleMapsUrl(centre))} /> : null}
+      {corners.length >= 3 ? (
+        <Explain title="كيف تظهر الأرض في قوقل؟">
+          <P small>«اعرض كل الزوايا والقياسات» يفتح الأرض في بيدر على صورة القمر الصناعي: كل زاوية برقمها، وطول كل ضلع عليه، والمساحة في الوسط، مثل أداة القياس في قوقل.</P>
+          <P small>خرائط قوقل لا ترسم حدود أرض من رابط، لذلك تظهر فيها الزوايا كلها نقاطاً بحروف (A، B، C، D) على شكل مشوار مشي يعود إلى الزاوية الأولى. الخطوط بينها طرق مشي، وليست حدود الأرض.</P>
+          <P small>ملف KML يُظهر المربع كاملاً في تطبيق Google Earth أو My Maps: الحدود، وكل زاوية برقمها وإحداثياتها، وطول كل ضلع، والمساحة. على الهاتف اختر Google Earth عند فتح الملف.</P>
+          <P small>وفي خرائط قوقل نفسها: اضغط مطولاً على الزاوية الأولى لتضع دبوساً، وافتح تفاصيله واختر «قياس المسافة»، ثم حرّك الخريطة إلى كل زاوية واضغط «إضافة نقطة».</P>
+        </Explain>
+      ) : null}
+      <LandViewer visible={viewing} title={land.name} corners={corners} onKml={kml} onClose={() => setViewing(false)} />
       <BoundaryPicker visible={open} title={land.name} center={start.c} zoom={start.z} initial={corners}
         others={(places ?? []).filter((x) => x.id !== land.id).map((x) => ({ name: x.name, corners: x.corners }))}
         onClose={() => setOpen(false)} onDone={save} />
