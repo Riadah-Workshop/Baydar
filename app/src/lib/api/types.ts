@@ -197,6 +197,17 @@ export type LandPointInput = (Pick<LandPoint, 'land_id' | 'kind' | 'seq' | 'lati
 /** A photo taken on the phone: local file URI, and base64 for the demo backend only. */
 export type PhotoInput = { uri: string; base64?: string | null };
 
+// --- reporting abuse and blocking (the conversation inside a request, and a seller's shop page)
+export type ReportReason = 'abuse' | 'fraud' | 'spam' | 'wrong_info' | 'other';
+export type ReportContext = 'request' | 'shop';
+export type ReportInput = { reported_id: string; context: ReportContext; request_id: string | null; reason: ReportReason; details: string | null };
+export type AbuseReport = ReportInput & {
+  id: string; reporter_id: string; status: 'open' | 'resolved'; created_at: string;
+  // filled for the admin list
+  reporter_name?: string; reported_name?: string; reported_suspended?: boolean;
+};
+export type BlockedUser = { blocked_id: string; full_name: string; created_at: string };
+
 /** Errors shown to users are translated to Arabic here, never raw server text. */
 export class AppError extends Error {
   constructor(public userMessage: string, public code?: string) {

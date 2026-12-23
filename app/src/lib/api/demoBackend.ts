@@ -3,7 +3,7 @@ import { areaDunam, areaM2, centroid, duplicateText, sameLand, type Boundary } f
 import type { AuthListener, Backend } from './backend';
 import { AppError } from './types';
 import type {
-  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Question, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta, PriceItem, SellerShop,
+  AdminStats, Animal, AnimalEvent, AuditEntry, MoneyEntry, Question, Diagnosis, DiagnosisResult, DiagnosisSubject, Broadcast, HatchBatch, Land, LandPoint, Message, PoultryHouse, PoultryLog, Profile, ServiceRequest, SignUpMeta, PriceItem, SellerShop, AbuseReport,
 } from './types';
 import { isEmail } from '../login';
 
@@ -48,6 +48,8 @@ type DB = {
   questions?: Question[];
   shops?: SellerShop[];
   prices?: PriceItem[];
+  reports?: AbuseReport[];
+  blocks?: { blocker_id: string; blocked_id: string; created_at: string }[];
   session: string | null;
   pendingSignups: Record<string, { pw: string; meta: SignUpMeta }>;
   emailChanges?: Record<string, string>; // user id → new address waiting for its codes
@@ -299,6 +301,9 @@ export function createDemoBackend(): Backend {
     return { d, u, p: u.profile };
   };
   const isAdmin = (p: Profile) => p.role === 'admin' && !p.suspended;
+  // blocks, as in the database: private to the blocker, and they cut both ways for messages and new requests
+  const iBlocked = (d: DB, meId: string, other: string | null) => !!other && (d.blocks ?? []).some((b) => b.blocker_id === meId && b.blocked_id === other);
+  const blockedBetween = (d: DB, a: string | null, b: string | null) => !!a && !!b && (iBlocked(d, a, b) || iBlocked(d, b, a));
   const isVerifiedPro = (p: Profile, kind: 'vet' | 'agronomist') =>
     p.role === kind && p.verification_status === 'verified' && !p.suspended;
   const canSee = (p: Profile, r: ServiceRequest) =>
@@ -482,6 +487,8 @@ export function createDemoBackend(): Backend {
         service_requests: myRequests,
         request_messages: d.messages.filter((m) => reqIds.has(m.request_id)),
         verification_documents: d.vdocs.filter((x) => x.user_id === id),
+        abuse_reports: (d.reports ?? []).filter((x) => x.reporter_id === id),
+        blocks: (d.blocks ?? []).filter((x) => x.blocker_id === id),
       };
     },
     async requestVerification(licence) {
@@ -611,7 +618,10 @@ export function createDemoBackend(): Backend {
       d.events.unshift(e); await save(); return e;
     },
 
-    async listRequests() { const { d, p } = await me(); return d.requests.filter((r) => canSee(p, r)); },
+    async listRequests() {
+      const { d, p } = await me();
+      return d.requests.filter((r) => canSee(p, r) && !(r.status === 'open' && r.requester_id !== p.id && !isAdmin(p) && blockedBetween(d, r.requester_id, p.id)));
+    },
     async getRequest(id) { const { d, p } = await me(); const r = d.requests.find((x) => x.id === id); return r && canSee(p, r) ? r : null; },
     async createRequest(input) {
       const { d, p } = await me();
@@ -625,7 +635,7 @@ export function createDemoBackend(): Backend {
     async acceptRequest(id) {
       const { d, p } = await me();
       const r = d.requests.find((x) => x.id === id);
-      if (!r) throw new AppError('الطلب غير موجود.', 'not_found');
+      if (!r || blockedBetween(d, r.requester_id, p.id)) throw new AppError('الطلب غير موجود.', 'not_found');
       if (!isVerifiedPro(p, r.kind) || r.requester_id === p.id) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
       if (r.status !== 'open') throw new AppError('أخذ مختص آخر هذا الطلب.', 'taken');
       r.status = 'accepted'; r.assignee_id = p.id; r.accepted_at = now();
@@ -663,12 +673,12 @@ export function createDemoBackend(): Backend {
       const { d, p } = await me();
       const r = d.requests.find((x) => x.id === requestId);
       if (!r || !(r.requester_id === p.id || r.assignee_id === p.id || isAdmin(p))) return [];
-      return d.messages.filter((m) => m.request_id === requestId);
+      return d.messages.filter((m) => m.request_id === requestId && !iBlocked(d, p.id, m.sender_id));
     },
     async sendMessage(requestId, body) {
       const { d, p } = await me();
       const r = d.requests.find((x) => x.id === requestId);
-      if (!r || r.status !== 'accepted' || !(r.requester_id === p.id || r.assignee_id === p.id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      if (!r || r.status !== 'accepted' || !(r.requester_id === p.id || r.assignee_id === p.id) || blockedBetween(d, r.requester_id, r.assignee_id)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
       d.messages.push({ id: uuid(), request_id: requestId, sender_id: p.id, body: body.slice(0, 2000), created_at: now() });
       await save();
     },
@@ -832,8 +842,8 @@ export function createDemoBackend(): Backend {
       await save();
     },
     async listShops(filter) {
-      const { d } = await me();
-      const listed = (id: string) => d.users.some((u) => u.id === id && u.profile.role === 'seller' && u.profile.verification_status === 'verified' && !u.profile.suspended);
+      const { d, p } = await me();
+      const listed = (id: string) => !iBlocked(d, p.id, id) && d.users.some((u) => u.id === id && u.profile.role === 'seller' && u.profile.verification_status === 'verified' && !u.profile.suspended);
       const out = (d.shops ?? [])
         .filter((x) => listed(x.seller_id) && (!filter.country || x.country === filter.country))
         .map((shop) => ({ shop, prices: (d.prices ?? []).filter((x) => x.seller_id === shop.seller_id && x.active
@@ -844,7 +854,7 @@ export function createDemoBackend(): Backend {
       const { d, p } = await me();
       const shop = (d.shops ?? []).find((x) => x.seller_id === sellerId);
       const u = d.users.find((x) => x.id === sellerId);
-      if (!shop || !u || (sellerId !== p.id && !isAdmin(p) && (u.profile.verification_status !== 'verified' || u.profile.suspended))) return null;
+      if (!shop || !u || (sellerId !== p.id && !isAdmin(p) && (u.profile.verification_status !== 'verified' || u.profile.suspended || iBlocked(d, p.id, sellerId)))) return null;
       return { shop, prices: (d.prices ?? []).filter((x) => x.seller_id === sellerId && x.active) };
     },
     async listProfessionals(role) {
@@ -852,6 +862,53 @@ export function createDemoBackend(): Backend {
       return d.users.map((u) => u.profile)
         .filter((x) => x.role === role && x.verification_status === 'verified' && !x.suspended)
         .map((x) => ({ id: x.id, full_name: x.full_name, role, governorate: x.governorate, village: x.village, available: x.available }));
+    },
+
+    async reportUser(input) {
+      const { d, p } = await me();
+      const r = input.context === 'request' ? d.requests.find((x) => x.id === input.request_id) : null;
+      const met = input.context === 'request'
+        ? !!r && ((r.requester_id === p.id && r.assignee_id === input.reported_id) || (r.assignee_id === p.id && r.requester_id === input.reported_id))
+        : (d.shops ?? []).some((x) => x.seller_id === input.reported_id);
+      if (!met || input.reported_id === p.id) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.reports = d.reports ?? [];
+      const same = d.reports.some((x) => x.status === 'open' && x.reporter_id === p.id && x.reported_id === input.reported_id && x.context === input.context && x.request_id === input.request_id);
+      if (!same) d.reports.push({ ...input, details: input.details?.slice(0, 500) ?? null, id: uuid(), reporter_id: p.id, status: 'open', created_at: now() });
+      await save();
+    },
+    async blockUser(userId) {
+      const { d, p } = await me();
+      if (userId === p.id) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      d.blocks = d.blocks ?? [];
+      if (!iBlocked(d, p.id, userId)) d.blocks.push({ blocker_id: p.id, blocked_id: userId, created_at: now() });
+      await save();
+    },
+    async unblockUser(userId) {
+      const { d, p } = await me();
+      d.blocks = (d.blocks ?? []).filter((b) => !(b.blocker_id === p.id && b.blocked_id === userId));
+      await save();
+    },
+    async listBlocked() {
+      const { d, p } = await me();
+      return (d.blocks ?? []).filter((b) => b.blocker_id === p.id)
+        .map((b) => ({ blocked_id: b.blocked_id, created_at: b.created_at, full_name: d.users.find((u) => u.id === b.blocked_id)?.profile.full_name ?? '—' }))
+        .reverse();
+    },
+
+    async adminListReports() {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const who = (id: string) => d.users.find((u) => u.id === id)?.profile;
+      return (d.reports ?? []).filter((r) => r.status === 'open')
+        .map((r) => ({ ...r, reporter_name: who(r.reporter_id)?.full_name, reported_name: who(r.reported_id)?.full_name, reported_suspended: who(r.reported_id)?.suspended }));
+    },
+    async adminResolveReport(id) {
+      const { d, p } = await me();
+      if (!isAdmin(p)) throw new AppError('لا تملك صلاحية لهذا الإجراء.', 'forbidden');
+      const r = (d.reports ?? []).find((x) => x.id === id && x.status === 'open');
+      if (!r) throw new AppError('البلاغ غير موجود أو أُغلق.', 'not_found');
+      r.status = 'resolved'; audit(d, 'resolve_report', 'abuse_report', id);
+      await save();
     },
 
     async adminStats(): Promise<AdminStats> {

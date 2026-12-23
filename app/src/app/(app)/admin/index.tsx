@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Badge, Banner, Button, Card, Chip, Empty, Field, H1, H2, Loading, P, Row, Screen } from '../../../components/ui';
 import { PLACES, countryOf, flagOf } from '../../../content/places';
-import { api, type Broadcast, type Profile } from '../../../lib/api';
+import { REPORT_REASONS } from '../../../components/ReportBlock';
+import { api, type AbuseReport, type Broadcast, type Profile } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
 import { formatPhone } from '../../../lib/phone';
@@ -10,7 +11,7 @@ import { colors } from '../../../lib/theme';
 import { useWide } from '../../../lib/layout';
 import { errorText, useLoad } from '../../../lib/useLoad';
 
-type Tab = 'overview' | 'users' | 'broadcast' | 'audit';
+type Tab = 'overview' | 'reports' | 'users' | 'broadcast' | 'audit';
 const ROLE = { member: 'مزارع/مربي', vet: 'طبيب بيطري', agronomist: 'مهندس زراعي', seller: 'بائع', admin: 'مدير' } as const;
 const STAT_LABEL: Record<string, string> = {
   users: 'المستخدمون', farmers: 'مزارعون', livestock: 'مربو مواشي', poultry: 'أصحاب مداجن', birds: 'طيور في العنابر', vets: 'أطباء موثّقون', agronomists: 'مهندسون موثّقون',
@@ -47,6 +48,30 @@ function UserRow({ u, onChange, me }: { u: Profile; onChange: () => void; me: st
   );
 }
 
+function ReportRow({ r, onChange }: { r: AbuseReport; onChange: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  const run = async (fn: () => Promise<void>) => { try { await fn(); onChange(); } catch (e) { setErr(errorText(e)); } };
+  return (
+    <Card>
+      <Row>
+        <View style={{ flex: 1 }}><H2>{r.reported_name ?? '—'}</H2><P small muted>{r.context === 'shop' ? 'بلاغ عن متجر' : 'بلاغ في محادثة طلب'} · {r.created_at.slice(0, 10)}</P></View>
+        <Badge tone="warn" label={REPORT_REASONS[r.reason]} />
+      </Row>
+      {r.details ? <P small>{r.details}</P> : null}
+      <P small muted>المبلِّغ: {r.reporter_name ?? '—'}</P>
+      {r.reported_suspended ? <Badge tone="bad" label="الحساب موقوف" /> : null}
+      {err ? <Banner tone="bad" text={err} /> : null}
+      <Row>
+        {!r.reported_suspended ? (
+          <View style={{ flex: 1 }}><Button title="أوقف الحساب" variant="danger"
+            onPress={async () => { if (await confirmAsync('إيقاف الحساب', r.reported_name ?? '')) run(async () => { await api.adminSetSuspended(r.reported_id, true); await api.adminResolveReport(r.id); }); }} /></View>
+        ) : null}
+        <View style={{ flex: 1 }}><Button title="أغلق البلاغ" variant="secondary" onPress={() => run(() => api.adminResolveReport(r.id))} /></View>
+      </Row>
+    </Card>
+  );
+}
+
 export default function Admin() {
   const wide = useWide();
   const { userId } = useAuth();
@@ -56,13 +81,14 @@ export default function Admin() {
   const pending = useLoad(() => api.adminListUsers({ pendingOnly: true }));
   const users = useLoad(() => api.adminListUsers({ search }), [search]);
   const audit = useLoad(() => api.adminAudit());
+  const reports = useLoad(() => api.adminListReports());
   const [bTitle, setBTitle] = useState('');
   const [bBody, setBBody] = useState('');
   const [bCountry, setBCountry] = useState<string | null>(null);
   const [bGov, setBGov] = useState<string | null>(null);
   const [bAud, setBAud] = useState<Broadcast['audience']>('all');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
-  const refresh = () => { stats.reload(); pending.reload(); users.reload(); audit.reload(); };
+  const refresh = () => { stats.reload(); pending.reload(); users.reload(); audit.reload(); reports.reload(); };
 
   const sendBroadcast = async () => {
     if (bTitle.trim().length < 2 || bBody.trim().length < 2) { setMsg({ t: 'اكتب العنوان والنص.', ok: false }); return; }
@@ -76,7 +102,7 @@ export default function Admin() {
     <Screen>
       <H1>لوحة الإدارة</H1>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {([['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['broadcast', 'تنبيه عام'], ['audit', 'سجل التدقيق']] as const).map(([k, t]) => (
+        {([['overview', 'نظرة عامة'], ['reports', 'البلاغات'], ['users', 'المستخدمون'], ['broadcast', 'تنبيه عام'], ['audit', 'سجل التدقيق']] as const).map(([k, t]) => (
           <Chip key={k} label={t} selected={tab === k} onPress={() => setTab(k)} />
         ))}
       </View>
@@ -84,6 +110,7 @@ export default function Admin() {
       {tab === 'overview' && (
         <>
           {stats.error ? <Banner tone="bad" text={stats.error} /> : null}
+          {reports.data?.length ? <Banner tone="warn" text={`بلاغات مفتوحة بانتظار المراجعة: ${reports.data.length}. افتح «البلاغات».`} /> : null}
           {stats.loading && !stats.data ? <Loading /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {stats.data && Object.entries(stats.data).map(([k, v]) => (
@@ -96,6 +123,16 @@ export default function Admin() {
           <H2>بانتظار التوثيق</H2>
           {pending.data?.length === 0 ? <Empty text="لا طلبات توثيق." /> : null}
           {pending.data?.map((u) => <UserRow key={u.id} u={u} me={userId} onChange={refresh} />)}
+        </>
+      )}
+
+      {tab === 'reports' && (
+        <>
+          <P small muted>بلاغات المستخدمين عن إساءة. راجعها خلال 24 ساعة: أوقف الحساب المسيء، أو أغلق البلاغ إن لم يكن في محله.</P>
+          {reports.error ? <Banner tone="bad" text={reports.error} /> : null}
+          {reports.loading && !reports.data ? <Loading /> : null}
+          {reports.data?.length === 0 ? <Empty text="لا بلاغات مفتوحة." /> : null}
+          {reports.data?.map((r) => <ReportRow key={r.id} r={r} onChange={refresh} />)}
         </>
       )}
 
