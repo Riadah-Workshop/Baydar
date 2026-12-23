@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { AiConsentCard } from '../../../components/AiConsent';
 import { Banner, Button, Card, Columns, Field, H1, H2, P, Screen } from '../../../components/ui';
 import { api, type Question } from '../../../lib/api';
+import { useAiConsent } from '../../../lib/aiConsent';
 import { useAuth } from '../../../lib/auth';
 import { colors } from '../../../lib/theme';
 import { errorText, useLoad } from '../../../lib/useLoad';
@@ -11,7 +13,10 @@ import { speak, stopSpeaking, useListen } from '../../../lib/voice';
 const EXAMPLES = ['متى أزرع القمح في منطقتي؟', 'كيف أعرف أن النعجة قريبة من الولادة؟', 'لماذا قلّ البيض هذا الأسبوع؟', 'كيف أحمي الشتول من الصقيع؟'];
 
 export default function Ask() {
-  const { profile } = useAuth();
+  const { profile, userId } = useAuth();
+  const consent = useAiConsent(userId);
+  // The trial build sends nothing anywhere, so it has nothing to ask permission for.
+  const askConsent = api.mode !== 'demo' && consent.state !== 'yes';
   const country = profile?.country ?? 'SY';
   const mic = useListen(country);
   const [typed, setTyped] = useState<string | null>(null);
@@ -48,6 +53,7 @@ export default function Ask() {
       {error || mic.error ? <Banner tone="bad" text={(error ?? mic.error)!} /> : null}
       <Columns flex={[3, 2]}>
         <>
+          {askConsent ? (consent.state === 'no' ? <AiConsentCard kind="question" onAgree={consent.agree} /> : null) : (
           <Card>
             <View style={{ alignItems: 'center', gap: 10, paddingVertical: 6 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={mic.listening ? 'أوقف الاستماع' : 'اضغط وتكلّم'}
@@ -70,6 +76,7 @@ export default function Ask() {
               ))}
             </View>
           </Card>
+          )}
           {answer ? (
             <Card>
               <H2>{answer.question}</H2>

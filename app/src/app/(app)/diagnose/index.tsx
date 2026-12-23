@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, Platform, View } from 'react-native';
+import { AiConsentCard } from '../../../components/AiConsent';
 import { Banner, Button, Card, Chip, Columns, Explain, Field, H1, H2, P, Row, Screen } from '../../../components/ui';
 import { ANIMAL_LABELS, PHOTO_TIPS, PLANT_LABELS, POULTRY_LABELS, SUBJECT_LABEL } from '../../../content/diagnosis';
 import { api, type Diagnosis, type DiagnosisSubject } from '../../../lib/api';
+import { useAiConsent } from '../../../lib/aiConsent';
 import { useAuth } from '../../../lib/auth';
 import { getPhoto, type Photo } from '../../../lib/photo';
 import { errorText, useLoad } from '../../../lib/useLoad';
@@ -13,7 +15,10 @@ const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 
 const SUBJECTS: DiagnosisSubject[] = ['plant', 'animal', 'poultry'];
 
 export default function Diagnose() {
-  const { profile } = useAuth();
+  const { profile, userId } = useAuth();
+  const consent = useAiConsent(userId);
+  // The trial build sends nothing anywhere, so it has nothing to ask permission for.
+  const askConsent = api.mode !== 'demo' && consent.state !== 'yes';
   const params = useLocalSearchParams<{ subject?: DiagnosisSubject; label?: string; land?: string; animal?: string; house?: string }>();
   const first: DiagnosisSubject = params.subject && SUBJECTS.includes(params.subject) ? params.subject
     : profile?.farms ? 'plant' : profile?.keeps_poultry ? 'poultry' : 'animal';
@@ -62,6 +67,7 @@ export default function Diagnose() {
       {error ? <Banner tone="bad" text={error} /> : null}
       <Columns flex={[3, 2]}>
         <>
+          {askConsent ? (consent.state === 'no' ? <AiConsentCard kind="photo" onAgree={consent.agree} /> : null) : (
           <Card>
             <H2>ماذا تصوّر؟</H2>
             <View style={wrap}>{SUBJECTS.map((s) => <Chip key={s} label={SUBJECT_LABEL[s]} selected={subject === s} onPress={() => { setSubject(s); setLabel(''); }} />)}</View>
@@ -87,8 +93,9 @@ export default function Diagnose() {
               placeholder={subject === 'plant' ? 'مثال: بقع بنية بدأت قبل أسبوع بعد المطر' : subject === 'animal' ? 'مثال: لا تأكل منذ يومين وحرارتها مرتفعة' : 'مثال: نفق 12 طيراً اليوم، وقلّ البيض'} />
             <Button title="شخّص الصورة" onPress={send} loading={busy} disabled={!photo} />
             {data?.left != null ? <P small muted>بقي لك اليوم {data.left} صور.</P> : null}
-            <Explain title="عن دقة التشخيص وخصوصية الصورة"><P small>التشخيص بالصورة اقتراح وليس فحصاً. صورتك خاصة بك، ولا يراها غيرك.</P></Explain>
+            <Explain title="عن دقة التشخيص وخصوصية الصورة"><P small>التشخيص بالصورة اقتراح وليس فحصاً. تُرسل الصورة إلى نموذج الذكاء الاصطناعي Claude (Anthropic) ليكتب التشخيص، دون اسمك أو رقمك أو بريدك، ولا يراها مستخدم آخر.</P></Explain>
           </Card>
+          )}
         </>
         <>
           <H2>تشخيصاتي السابقة</H2>
