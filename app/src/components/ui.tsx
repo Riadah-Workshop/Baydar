@@ -212,6 +212,19 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   );
 }
 
+/** A tick box with its label; the whole row is the touch target. */
+export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={() => onChange(!checked)}
+      style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 }}>
+      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.green, backgroundColor: checked ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+        {checked ? <Text style={{ color: colors.white, fontWeight: '700' }}>✓</Text> : null}
+      </View>
+      <Text style={{ flex: 1, color: colors.inkSoft }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'good' | 'warn' | 'bad' | 'neutral' }) {
   const t = {
     good: [colors.goodBg, colors.goodInk], warn: [colors.warnBg, colors.warnInk],

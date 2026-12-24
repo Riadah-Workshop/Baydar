@@ -11,8 +11,10 @@ export type RequestStatus = 'open' | 'accepted' | 'closed' | 'cancelled';
 export type Profile = {
   id: string;
   full_name: string;
-  phone: string | null; // verified sign-in phone
+  phone: string | null; // sign-in phone
   email: string | null; // sign-in email
+  email_verified_at?: string | null; // the owner typed a code sent to the email (migration 23)
+  phone_verified_at?: string | null; // the owner typed a code sent to the phone
   contact_phone: string | null;
   notify_frost?: boolean;
   country?: string; // 'SY', 'JO', … (Syria when missing) // optional, typed by the user, shown to the pro after acceptance

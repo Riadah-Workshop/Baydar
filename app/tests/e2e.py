@@ -116,13 +116,39 @@ async def main():
         assert await page.get_by_text('• كلمة سر شائعة وسهلة التخمين').count(), 'common password blocked'
         await page.get_by_label('كلمة السر', exact=True).last.fill('زيتون وقمح 2027')
         await page.get_by_label('أعد كتابة كلمة السر', exact=True).last.fill('زيتون وقمح 2027')
+        assert await page.get_by_label('البريد الإلكتروني (اختياري)', exact=True).filter(visible=True).count(), 'email is optional at sign-up'
         await page.get_by_role('checkbox').last.click()
         await shot('13_signup')
-        await tap('أرسل رمز التحقق'); await page.wait_for_timeout(1000)
-        await page.get_by_label('رمز التحقق', exact=True).last.fill('123456'); await tap('تأكيد'); await page.wait_for_timeout(1500)
+        # no code at sign-up: straight into the app, the phone is proven later
+        await tap('إنشاء الحساب'); await page.wait_for_timeout(1500)
         assert await page.get_by_role('tab', name='قطيعي').count(), 'new user sees herd'
         assert not await page.get_by_role('tab', name='أرضي').count(), 'livestock-only user has no land tab'
         await shot('14_new_user_home')
+        # the home screen asks to prove the phone; the account's email-and-phone screen does it with a code
+        await page.get_by_role('button', name='وثّق بريدك أو جوالك').first.click(); await page.wait_for_timeout(1000)
+        assert await page.get_by_text('غير موثّق', exact=True).count(), 'phone not proven yet'
+        await tap('أرسل رمز التوثيق')
+        await page.get_by_label('رمز التحقق', exact=True).last.fill('000000'); await tap('وثّق')
+        assert await page.get_by_text('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.').count(), 'wrong code refused'
+        await page.get_by_label('رمز التحقق', exact=True).last.fill('123456'); await tap('وثّق'); await page.wait_for_timeout(800)
+        assert await page.get_by_text('تم توثيق رقم جوالك.').count() and await page.get_by_text('✓ موثّق', exact=True).count(), 'phone proven'
+        # add an email as a second way in, then prove it too
+        await page.get_by_label('البريد الإلكتروني', exact=True).last.fill('khaled@example.com'); await tap('أضف البريد'); await page.wait_for_timeout(800)
+        assert await page.get_by_text('أضفنا بريدك، وتستطيع الدخول به. وثّقه الآن.').count(), 'email added'
+        await tap('أرسل رمز التوثيق')
+        await page.get_by_label('رمز التحقق', exact=True).last.fill('123456'); await tap('وثّق'); await page.wait_for_timeout(800)
+        assert await page.get_by_text('✓ موثّق', exact=True).count() == 2, 'email and phone proven'
+        await shot('48_contacts_verified')
+        await page.goto(BASE); await page.wait_for_timeout(2000)
+        assert not await page.get_by_role('button', name='وثّق بريدك أو جوالك').count(), 'no notice once proven'
+        await tap('حسابي'); await tap('تسجيل الخروج'); await page.wait_for_timeout(800)
+        # sign in with the added email
+        await page.goto(BASE); await page.wait_for_timeout(1500)
+        await tap('تسجيل الدخول'); await tap('البريد الإلكتروني')
+        await page.get_by_label('البريد الإلكتروني', exact=True).last.fill('khaled@example.com')
+        await page.get_by_label('كلمة السر', exact=True).last.fill('زيتون وقمح 2027')
+        await tap('دخول'); await page.wait_for_timeout(1500)
+        assert await page.get_by_role('tab', name='قطيعي').count(), 'signed in with the added email'
         await tap('حسابي'); await tap('تسجيل الخروج'); await page.wait_for_timeout(800)
 
         # forgot password
@@ -140,8 +166,20 @@ async def main():
         await tap('تسجيل الدخول')
         await page.get_by_label('رقم الهاتف', exact=True).last.fill('0987654321')
         await page.get_by_label('كلمة السر', exact=True).last.fill('حقل الزيتون 2028')
+        await page.get_by_role('checkbox', name='احفظ معلومات الدخول على هذا المتصفح').click()
+        await shot('49_login_remember')
         await tap('دخول'); await page.wait_for_timeout(1500)
         assert await page.get_by_role('tab', name='قطيعي').count(), 'login with new password'
+        # «احفظ معلومات الدخول»: the number is filled in next time (the browser keeps the password itself)
+        await tap('حسابي'); await tap('تسجيل الخروج'); await page.wait_for_timeout(800)
+        await page.goto(BASE); await page.wait_for_timeout(1500)
+        await tap('تسجيل الدخول'); await page.wait_for_timeout(500)
+        assert await page.get_by_label('رقم الهاتف', exact=True).last.input_value() == '987654321', 'saved number filled in'
+        await page.get_by_label('كلمة السر', exact=True).last.fill('حقل الزيتون 2028')
+        await page.get_by_role('checkbox', name='احفظ معلومات الدخول على هذا المتصفح').click()  # untick: forget it
+        await tap('دخول'); await page.wait_for_timeout(1500)
+        assert await page.get_by_role('tab', name='قطيعي').count(), 'login again'
+        assert await page.evaluate("localStorage.getItem('baydar.saved-login.v1')") is None, 'unticked: forgotten'
 
         # ---- weather, Holstein milk, poultry account
         await logout() if await page.get_by_role('tab', name='حسابي').count() else None
@@ -214,13 +252,17 @@ async def main():
         await choose('المدينة', 'مدينة أخرى (اكتبها)')
         await page.get_by_label('اسم المدينة', exact=True).last.fill('الحميدية')
         await tap('متابعة')
+        # both: the email signs in, the phone is added as a second way in
+        await page.get_by_label('البريد الإلكتروني (اختياري)', exact=True).last.fill('umsamer@example.com')
         await page.get_by_label('رقم الهاتف', exact=True).last.fill('0966111222')
         await page.get_by_label('كلمة السر', exact=True).last.fill('بيض طازج كل يوم')
         await page.get_by_label('أعد كتابة كلمة السر', exact=True).last.fill('بيض طازج كل يوم')
         await page.get_by_role('checkbox').last.click()
-        await tap('أرسل رمز التحقق'); await page.wait_for_timeout(1000)
-        await page.get_by_label('رمز التحقق', exact=True).last.fill('123456'); await tap('تأكيد'); await page.wait_for_timeout(1500)
+        await tap('إنشاء الحساب'); await page.wait_for_timeout(1800)
         assert await page.get_by_role('tab', name='مدجنتي').count() and not await page.get_by_role('tab', name='أرضي').count(), 'new poultry account'
+        await tap('حسابي')
+        assert await page.get_by_text('البريد غير موثّق · الجوال غير موثّق', exact=True).count(), 'email and phone both on the account'
+        await page.get_by_role('tab', name='الرئيسية').first.click(); await page.wait_for_timeout(600)
         await page.get_by_role('tab', name='مدجنتي').first.click(); await page.wait_for_timeout(800)
         await tap('أضف عنبراً')
         await page.get_by_label('اسم العنبر', exact=True).last.fill('عنبر الساحل')

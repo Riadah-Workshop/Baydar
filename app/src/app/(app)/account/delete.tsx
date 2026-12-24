@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SettingsScreen } from '../../../components/settings';
 import { Banner, Button, Card, Field, P } from '../../../components/ui';
 import { api } from '../../../lib/api';
+import { forgetLogin } from '../../../lib/quickLogin';
 import { confirmAsync, notify } from '../../../lib/confirm';
 import { errorText } from '../../../lib/useLoad';
 
@@ -12,7 +13,7 @@ export default function DeleteAccount() {
   const del = async () => {
     if (!(await confirmAsync('حذف الحساب', 'هل أنت متأكد؟ لا يمكن التراجع.', 'احذف'))) return;
     setBusy(true); setErr(null);
-    try { await api.deleteAccount(); notify('حُذف حسابك'); } catch (e) { setErr(errorText(e)); setBusy(false); }
+    try { await api.deleteAccount(); await forgetLogin(); notify('حُذف حسابك'); } catch (e) { setErr(errorText(e)); setBusy(false); }
   };
   return (
     <SettingsScreen title="حذف الحساب">

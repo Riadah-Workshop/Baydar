@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { describe, expect, it } from 'vitest';
 import type { AuthListener, Backend } from '../../src/lib/api/backend';
-import { createDemoBackend, DEMO_PASSWORD } from '../../src/lib/api/demoBackend';
+import { createDemoBackend, DEMO_CODE, DEMO_PASSWORD } from '../../src/lib/api/demoBackend';
 import { withOffline, type Store } from '../../src/lib/api/offline';
 import { AppError, type MoneyInput } from '../../src/lib/api/types';
 
@@ -84,12 +84,26 @@ describe('deleting the account', () => {
   });
 });
 
-describe('sign-in before the code was entered', () => {
-  it('says the account is not confirmed yet, so the app can send a new code', async () => {
+describe('sign in first, prove the email or phone later', () => {
+  const meta = { country: 'SY', full_name: 'جديد', governorate: 'حمص', role: 'member' as const, farms: true, raises_livestock: false, keeps_poultry: false };
+  it('signs in at once with nothing proven, then proves each address with a code', async () => {
     await (AsyncStorage as unknown as { clear: () => Promise<void> }).clear();
     const api = createDemoBackend();
-    await api.signUp('new@baydar.tech', DEMO_PASSWORD, { country: 'SY', full_name: 'جديد', governorate: 'حمص', role: 'member', farms: true, raises_livestock: false, keeps_poultry: false });
-    await expect(api.signIn('new@baydar.tech', DEMO_PASSWORD)).rejects.toMatchObject({ code: 'not_confirmed' });
-    await expect(api.signIn('new@baydar.tech', 'wrong-password')).rejects.toMatchObject({ code: 'invalid_credentials' });
+    expect(await api.signUp('new@baydar.tech', DEMO_PASSWORD, meta)).toEqual({ signedIn: true });
+    let p = (await api.getMyProfile())!;
+    expect([p.email, p.email_verified_at, p.phone_verified_at]).toEqual(['new@baydar.tech', null, null]);
+    await expect(api.sendContactCode('phone')).rejects.toMatchObject({ code: 'no_phone' });
+    await expect(api.confirmContact('email', '000000')).rejects.toMatchObject({ code: 'bad_otp' });
+    await api.confirmContact('email', DEMO_CODE);
+    expect((await api.getMyProfile())!.email_verified_at).toBeTruthy();
+    // a phone added later is a second way in, not proven yet
+    await expect(api.addLogin('phone', '963911111111')).rejects.toMatchObject({ code: 'exists' }); // a sample account's number
+    expect(await api.addLogin('phone', '963944000555')).toBe('added');
+    p = (await api.getMyProfile())!;
+    expect([p.phone, p.phone_verified_at]).toEqual(['963944000555', null]);
+    await api.signOut();
+    await api.signIn('963944000555', DEMO_PASSWORD);
+    expect(await api.currentUserId()).toBe(p.id);
+    await expect(api.signIn('963944000555', 'wrong-password')).rejects.toMatchObject({ code: 'invalid_credentials' });
   });
 });

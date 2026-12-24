@@ -38,7 +38,9 @@ token_refresh = 150
 
 [auth.sms]
 enable_signup = true
-enable_confirmations = true
+# Off: people sign in at once and prove the phone later (Account → email and phone; profiles.phone_verified_at).
+# Hosted: Authentication → Sign In / Providers → Phone → Confirm phone.
+enable_confirmations = false
 template = "رمز بيدر: {{ .Code }} — لا تشاركه مع أحد"
 max_frequency = "60s"
 
@@ -70,7 +72,9 @@ verify_enabled = true
 [auth.email]
 # Email sign-in (password + 6-digit code). Real users need a custom SMTP server (README).
 enable_signup = true
-enable_confirmations = true
+# Off: people sign in at once and prove the email later (profiles.email_verified_at).
+# Hosted: Authentication → Sign In / Providers → Email → Confirm email.
+enable_confirmations = false
 # A new email must be confirmed by a code sent to the old address AND one sent to the new address.
 double_confirm_changes = true
 # Changing the password needs a sign-in from the last 24 hours. The app signs in again with the current
@@ -96,6 +100,11 @@ content_path = "./supabase/templates/email_change.html"
 enabled = true
 subject = "تغيّر بريد حسابك في بيدر"
 content_path = "./supabase/templates/email_changed_notification.html"
+
+# Proving the email after signing in (Account → email and phone): the app asks for a "magic link", which carries only a code here.
+[auth.email.template.magic_link]
+subject = "رمز توثيق بريدك في بيدر"
+content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
 subject = "رمز استعادة كلمة السر في بيدر"

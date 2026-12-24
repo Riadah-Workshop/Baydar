@@ -3,7 +3,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import { SettingsGroup, SettingsRow } from '../../../components/settings';
 import { Banner, H1, Screen } from '../../../components/ui';
 import { countryOf } from '../../../content/places';
@@ -11,6 +11,7 @@ import { api, offline } from '../../../lib/api';
 import { resetDemoData } from '../../../lib/api/demoBackend';
 import { useAuth } from '../../../lib/auth';
 import { confirmAsync } from '../../../lib/confirm';
+import { contactsSummary } from '../../../lib/contacts';
 import { showLogin } from '../../../lib/login';
 import { colors, alignRight } from '../../../lib/theme';
 import { errorText } from '../../../lib/useLoad';
@@ -87,7 +88,8 @@ export default function Account() {
       ) : null}
 
       <SettingsGroup title="الدخول والأمان">
-        {profile.email && !profile.phone ? <SettingsRow icon="mail" tint="#3B6FA0" title="البريد الإلكتروني" value={profile.email} href="/account/email" /> : null}
+        <SettingsRow icon="mail" tint="#3B6FA0" title="البريد والجوال" value={contactsSummary(profile)} href="/account/contacts" />
+        {Platform.OS !== 'web' ? <SettingsRow icon="lock" tint={colors.green} title="الدخول بالبصمة أو بصمة الوجه" value="أسرع وأكثر أماناً على هذا الهاتف" href="/account/quick-login" /> : null}
         <SettingsRow icon="lock" tint="#5B5B7A" title="كلمة السر" value="غيّرها في أي وقت" href="/account/password" />
         <SettingsRow icon="devices" tint="#5B5B7A" title="الخروج من كل الأجهزة" value="إن فقدت هاتفاً أو دخلت من جهاز غيرك" onPress={busy ? undefined : signOutEverywhere} />
       </SettingsGroup>

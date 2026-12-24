@@ -15,8 +15,16 @@ export function useLoginInput(defaultCountry?: string) {
   const country = picked ?? COUNTRIES.find((c) => c.code === defaultCountry) ?? COUNTRIES[0];
   const [phone, setPhone] = useState('');
   const login = method === 'email' ? normalizeEmail(email) : normalizePhone(phone, country);
+  /** Put a saved sign-in back in the field (an email, or a phone number in international digits). */
+  const fill = (saved: string) => {
+    if (saved.includes('@')) { if (methods.includes('email')) { setMethod('email'); setEmail(saved); } return; }
+    if (!methods.includes('phone')) return;
+    const c = COUNTRIES.find((x) => saved.startsWith(x.dial));
+    setMethod('phone');
+    if (c) { setCountry(c); setPhone(saved.slice(c.dial.length)); } else setPhone(`+${saved}`);
+  };
   return {
-    methods, method, setMethod, email, setEmail, country, setCountry, phone, setPhone,
+    methods, method, setMethod, email, setEmail, country, setCountry, phone, setPhone, fill,
     /** Normalised identifier, or null if what was typed is not valid yet. */
     login,
     invalidText: method === 'email' ? 'البريد الإلكتروني غير صحيح.' : 'رقم الهاتف غير صحيح.',

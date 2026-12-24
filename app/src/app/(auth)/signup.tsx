@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon3D } from '../../components/Icon3D';
-import { LoginInput, useLoginInput } from '../../components/LoginInput';
 import { Banner, Button, Card, Field, H1, H2, P, PasswordMeter, PhoneField, Screen } from '../../components/ui';
 import { PlacePicker } from '../../components/PlacePicker';
 import { useSiteCountry } from '../../lib/siteCountry';
 import { api, type SignUpMeta } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { isEmail, loginMethods, normalizeEmail } from '../../lib/login';
 import { checkPassword } from '../../lib/password';
 import { COUNTRIES, normalizePhone } from '../../lib/phone';
 import { colors } from '../../lib/theme';
@@ -36,11 +37,15 @@ export default function SignUp() {
   const [siteCountry] = useSiteCountry();
   const [countryPicked, setCountry] = useState<string | null>(null);
   const country = countryPicked ?? siteCountry;
-  const id = useLoginInput(country);
+  // Email, phone or both (each optional when this build offers both). Sign-in is immediate; both are proven later.
+  const methods = loginMethods();
+  const { refreshProfile } = useAuth();
+  const emailOn = methods.includes('email'), phoneOn = methods.includes('phone');
+  const [email, setEmail] = useState('');
   const [gov, setGov] = useState('');
   const [city, setCity] = useState('');
   const [village, setVillage] = useState('');
-  // Email sign-ups may add a phone so the vet or agronomist can call after accepting a request.
+  // The phone is also the number a vet or agronomist calls after accepting a request.
   const [cPicked, setCCountry] = useState<(typeof COUNTRIES)[number] | null>(null);
   const cCountry = cPicked ?? COUNTRIES.find((c) => c.code === country) ?? COUNTRIES[0];
   const [contact, setContact] = useState('');
@@ -50,8 +55,10 @@ export default function SignUp() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const login = id.login;
+  const emailNorm = email.trim() ? normalizeEmail(email) : null;
   const contactE164 = contact.trim() ? normalizePhone(contact, cCountry) : null;
+  // Signs in with the email when there is one, else with the phone.
+  const login = (emailOn ? emailNorm : null) ?? (phoneOn ? contactE164 : null);
 
   const next = () => {
     setError(null);
@@ -66,8 +73,9 @@ export default function SignUp() {
 
   const submit = async () => {
     setError(null);
-    if (!login) { setError(id.invalidText); return; }
-    if (id.method === 'email' && contact.trim() && !contactE164) { setError('رقم التواصل غير صحيح، أو اتركه فارغاً.'); return; }
+    if (email.trim() && !emailNorm) { setError('البريد الإلكتروني غير صحيح.'); return; }
+    if (contact.trim() && !contactE164) { setError('رقم الجوال غير صحيح، أو اتركه فارغاً.'); return; }
+    if (!login) { setError(emailOn && phoneOn ? 'اكتب بريدك أو رقم جوالك، أو كليهما.' : emailOn ? 'اكتب بريدك الإلكتروني.' : 'اكتب رقم جوالك.'); return; }
     const pc = checkPassword(pw, login);
     if (!pc.ok) { setError('كلمة السر: ' + pc.problems.join('، ')); return; }
     if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
@@ -76,12 +84,18 @@ export default function SignUp() {
       country, full_name: name.trim(), governorate: gov, city: city.trim() || undefined, village: village.trim() || undefined, role: isMember(who) ? 'member' : who,
       farms: isMember(who) ? farms : false, raises_livestock: isMember(who) ? live : false,
       keeps_poultry: isMember(who) && poultry,
-      ...(id.method === 'email' && contactE164 ? { contact_phone: contactE164 } : {}),
+      ...(isEmail(login) && contactE164 ? { contact_phone: contactE164 } : {}),
     };
     setBusy(true);
     try {
-      await api.signUp(login, pw, meta);
-      router.push({ pathname: '/verify', params: { login } });
+      const r = await api.signUp(login, pw, meta);
+      // "Confirm email/phone" still on in Supabase: the code screen, as before.
+      if (!r.signedIn) { router.push({ pathname: '/verify', params: { login } }); return; }
+      // Both given: the phone becomes a second way in. If that fails it stays the contact number, and can be added from the account.
+      if (isEmail(login) && contactE164 && phoneOn) {
+        try { await api.addLogin('phone', contactE164); await refreshProfile(); } catch { /* added later from Account → email and phone */ }
+      }
+      // signed in: the root layout opens the app by itself
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -153,15 +167,14 @@ export default function SignUp() {
 
       {step === 4 && (
         <>
-          <H1>{id.methods.length > 1 ? 'طريقة الدخول وكلمة السر' : id.method === 'email' ? 'البريد الإلكتروني وكلمة السر' : 'رقم الهاتف وكلمة السر'}</H1>
-          <LoginInput state={id} />
-          {id.method === 'email' ? (
-            <>
-              <P small>رقم للتواصل (اختياري)</P>
-              <PhoneField value={contact} onChangeText={setContact} country={cCountry} onCountry={setCCountry} />
-              <P small muted>يظهر للطبيب أو المهندس فقط بعد أن يقبل طلبك، ليتصل بك.</P>
-            </>
+          <H1>{emailOn && phoneOn ? 'البريد أو الجوال، وكلمة السر' : emailOn ? 'البريد الإلكتروني وكلمة السر' : 'رقم الجوال وكلمة السر'}</H1>
+          {emailOn && phoneOn ? <P small muted>اكتب بريدك أو رقم جوالك أو كليهما. تدخل فوراً، وتوثّقهما لاحقاً من حسابك.</P> : null}
+          {emailOn ? (
+            <Field label={phoneOn ? 'البريد الإلكتروني (اختياري)' : 'البريد الإلكتروني'} value={email} onChangeText={setEmail} keyboardType="email-address"
+              autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" autoComplete="email" maxLength={254} textAlign="left" />
           ) : null}
+          <PhoneField value={contact} onChangeText={setContact} country={cCountry} onCountry={setCCountry} />
+          <P small muted>{emailOn ? 'رقم الهاتف اختياري. ' : ''}يظهر رقمك للطبيب أو المهندس فقط بعد أن يقبل طلبك، ليتصل بك.</P>
           <Field label="كلمة السر" value={pw} onChangeText={setPw} secure textContentType="newPassword" autoComplete="new-password"
             hint="8 أحرف أو أرقام على الأقل. جملة قصيرة تتذكرها أفضل من كلمة معقدة." />
           <PasswordMeter password={pw} phone={login} />
@@ -178,10 +191,8 @@ export default function SignUp() {
             <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>اقرأ سياسة الخصوصية</Text>
             <Text accessibilityRole="link" onPress={() => router.push('/terms')} style={{ color: colors.green, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 6 }}>اقرأ شروط الاستخدام</Text>
           </View>
-          <Button title="أرسل رمز التحقق" onPress={submit} loading={busy} />
-          <P small muted>{id.method === 'email'
-            ? 'سيصلك رمز من 6 أرقام على بريدك لتأكيد أنه لك. إن لم تجده، افحص مجلد الرسائل غير المرغوب فيها.'
-            : 'سيصلك رمز من 6 أرقام على واتساب لتأكيد أن الرقم لك. إن لم يكن لديك واتساب، اطلبه برسالة نصية من الشاشة التالية.'}</P>
+          <Button title="إنشاء الحساب" onPress={submit} loading={busy} />
+          <P small muted>تدخل إلى حسابك مباشرة. بعدها وثّق بريدك أو جوالك برمز يصل إليه، من «الحساب ← البريد والجوال»، لتستعيد حسابك إن نسيت كلمة السر.</P>
         </>
       )}
     </Screen>

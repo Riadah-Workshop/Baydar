@@ -95,3 +95,4 @@ jobs:
           $SB functions deploy frost-alerts --no-verify-jwt --project-ref "$PROJECT_REF"
           $SB functions deploy diagnose --project-ref "$PROJECT_REF"
           $SB functions deploy ask --project-ref "$PROJECT_REF"
+          $SB functions deploy confirm-contact --project-ref "$PROJECT_REF"

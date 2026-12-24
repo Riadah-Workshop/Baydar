@@ -208,8 +208,11 @@ export function createSupabaseBackend(): Backend {
     // Each call works with a phone number or an email address (see lib/login).
     // Email codes need the {{ .Token }} templates in supabase/templates (README).
     async signUp(login, password, meta) {
-      if (isEmail(login)) await run(sb.auth.signUp({ email: login, password, options: { data: meta } }));
-      else await run(sb.auth.signUp({ phone: plus(login), password, options: { data: meta, channel: 'sms' } }));
+      const data = isEmail(login)
+        ? await run(sb.auth.signUp({ email: login, password, options: { data: meta } }))
+        : await run(sb.auth.signUp({ phone: plus(login), password, options: { data: meta, channel: 'sms' } }));
+      // "Confirm email" / "Confirm phone" off in Supabase: a session comes back and the address is proven later.
+      return { signedIn: !!data.session };
     },
     async verifySignUp(login, code) {
       if (isEmail(login)) await run(sb.auth.verifyOtp({ email: login, token: code, type: 'email' }));
@@ -248,6 +251,9 @@ export function createSupabaseBackend(): Backend {
         }
         throw toAppError(error);
       }
+      // With "Confirm email" off, Supabase changes the address at once (it must then be proven again).
+      const now = (await sb.auth.getUser()).data.user?.email?.toLowerCase();
+      return now === newEmail ? 'changed' : 'codes_sent';
     },
     async resendEmailChange(newEmail) {
       await run(sb.auth.resend({ type: 'email_change', email: newEmail }));
@@ -260,6 +266,38 @@ export function createSupabaseBackend(): Backend {
       if (!currentCode) throw new AppError('أدخل أيضاً الرمز الذي وصل إلى بريدك الحالي.', 'bad_otp');
       await run(sb.auth.verifyOtp({ email: currentEmail, token: currentCode, type: 'email_change' }));
       if (!(await changed())) throw new AppError('لم يكتمل تغيير البريد. اطلب رمزين جديدين وحاول مرة أخرى.', 'bad_otp');
+    },
+    async addLogin(kind, value) {
+      const { error } = await sb.auth.updateUser(kind === 'email' ? { email: value } : { phone: plus(value) });
+      if (error) {
+        const e = error as { message?: string; code?: string };
+        if (e.code === 'email_exists' || e.code === 'phone_exists' || /already (been )?registered|already exists/i.test(e.message ?? '')) {
+          throw new AppError(kind === 'email' ? 'هذا البريد مستخدم في حساب آخر.' : 'هذا الرقم مستخدم في حساب آخر.', 'exists');
+        }
+        throw toAppError(error);
+      }
+      const u = (await sb.auth.getUser()).data.user;
+      const now = kind === 'email' ? u?.email?.toLowerCase() === value : u?.phone === value;
+      return now ? 'added' : 'code_sent';
+    },
+    async confirmAddLogin(kind, value, code) {
+      if (kind === 'email') await run(sb.auth.verifyOtp({ email: value, token: code, type: 'email_change' }));
+      else await run(sb.auth.verifyOtp({ phone: plus(value), token: code, type: 'phone_change' }));
+    },
+    async sendContactCode(kind) {
+      // A sign-in code for the account's own address, without making a new account. The email uses the
+      // "Magic Link" template, which carries only {{ .Token }} (supabase/templates/magic_link.html).
+      const u = (await sb.auth.getUser()).data.user;
+      if (kind === 'email') {
+        if (!u?.email) throw new AppError('أضف بريدك أولاً.', 'no_email');
+        await run(sb.auth.signInWithOtp({ email: u.email, options: { shouldCreateUser: false } }));
+      } else {
+        if (!u?.phone) throw new AppError('أضف رقم جوالك أولاً.', 'no_phone');
+        await run(sb.auth.signInWithOtp({ phone: plus(u.phone), options: { shouldCreateUser: false, channel: 'sms' } }));
+      }
+    },
+    async confirmContact(kind, code) {
+      await callFunction(sb, 'confirm-contact', { kind, code }, 'تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.');
     },
     async changePassword(login, current, next) {
       // Re-authenticate before changing the password (OWASP ASVS 2.1.5).

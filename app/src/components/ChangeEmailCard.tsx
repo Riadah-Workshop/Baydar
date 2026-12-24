@@ -1,5 +1,6 @@
-// Change the sign-in email: password first, then a code from the current address and one from the new address
-// (Supabase "secure email change"), so a stolen session alone cannot move the account to another mailbox.
+// Change the sign-in email: password first, so a stolen session alone cannot move the account to another mailbox.
+// With "Confirm email" off the address changes at once and is proven afterwards (Account → email and phone);
+// with it on, Supabase asks for a code from the current address and one from the new address first.
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { normalizeEmail } from '../lib/login';
@@ -29,7 +30,8 @@ export function ChangeEmailCard({ currentEmail, onChanged }: { currentEmail: str
     if (!password) { setError('أدخل كلمة السر الحالية.'); return; }
     setBusy(true); setError(null);
     try {
-      await api.requestEmailChange(currentEmail, password, e);
+      const r = await api.requestEmailChange(currentEmail, password, e);
+      if (r === 'changed') { setTyped(''); setPassword(''); await onChanged(e); return; }
       setNewEmail(e); setPassword(''); setStep(2); setWait(60);
     } catch (x) { setError(errorText(x)); }
     finally { setBusy(false); }
@@ -54,7 +56,7 @@ export function ChangeEmailCard({ currentEmail, onChanged }: { currentEmail: str
       {error ? <Banner tone="bad" text={error} /> : null}
       {step === 1 ? (
         <>
-          <P small muted>بريدك الحالي: {currentEmail}. سنرسل رمزاً إلى بريدك الحالي ورمزاً إلى البريد الجديد، ولا يتغير شيء قبل أن تكتب الرمزين.</P>
+          <P small muted>بريدك الحالي: {currentEmail}. نطلب كلمة سرك الحالية أولاً حتى لا يستطيع أحد غيرك نقل حسابك، ثم توثّق البريد الجديد برمز يصل إليه.</P>
           <Field label="البريد الجديد" value={typed} onChangeText={setTyped} keyboardType="email-address" autoCapitalize="none"
             textContentType="emailAddress" autoComplete="email" maxLength={254} textAlign="left" />
           <Field label="كلمة السر الحالية" value={password} onChangeText={setPassword} secure textContentType="password" autoComplete="current-password" />

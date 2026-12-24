@@ -26,7 +26,7 @@ function notDuplicate(d: { lands: Land[]; points: LandPoint[] }, l: Land, checkN
   }
 }
 
-const KEY = 'baydar-demo-v8';
+const KEY = 'baydar-demo-v9';
 
 type UserRec = { id: string; phone: string; pw: string; profile: Profile };
 type DB = {
@@ -72,12 +72,15 @@ const uuid = () =>
 const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 
 /** A demo account is found by its phone or its email. */
-const matches = (u: { phone: string; profile: Profile }, login: string) => u.phone === login || (!!u.profile.email && u.profile.email === login);
+const matches = (u: { phone: string; profile: Profile }, login: string) =>
+  u.phone === login || (!!u.profile.phone && u.profile.phone === login) || (!!u.profile.email && u.profile.email === login);
 
 function profile(id: string, phone: string | null, p: Partial<Profile>): Profile {
   return {
     id, phone, email: null, contact_phone: null, country: 'SY', full_name: 'مستخدم', governorate: 'الحسكة', village: null, role: 'member',
     verification_status: 'none', farms: false, raises_livestock: false, keeps_poultry: false, available: true, suspended: false,
+    // the sample accounts have proven their sign-in address; new sign-ups pass nulls
+    email_verified_at: p.email ? daysAgo(30) : null, phone_verified_at: phone ? daysAgo(30) : null,
     created_at: daysAgo(30), ...p,
   };
 }
@@ -327,6 +330,28 @@ export function createDemoBackend(): Backend {
     d.failed[phone] = f;
   };
 
+  /** A pending sign-up becomes an account and signs in (no address proven yet). */
+  const createFromPending = (d: DB, phone: string) => {
+    const pending = d.pendingSignups[phone];
+    const id = uuid();
+    const m = pending.meta;
+    const role = m.role;
+    const farms = role === 'member' && !m.farms && !m.raises_livestock && !m.keeps_poultry ? true : m.farms;
+    const byEmail = isEmail(phone);
+    d.users.push({
+      id, phone, pw: pending.pw,
+      profile: profile(id, byEmail ? null : phone, {
+        email: byEmail ? phone : null, contact_phone: m.contact_phone ?? null,
+        country: m.country ?? 'SY', full_name: m.full_name, governorate: m.governorate, city: m.city ?? null, village: m.village ?? null, role,
+        verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
+        email_verified_at: null, phone_verified_at: null, created_at: now(),
+      }),
+    });
+    delete d.pendingSignups[phone];
+    d.session = id;
+    audit(d, 'signup', 'profile', id);
+  };
+
   return {
     mode: 'demo',
 
@@ -337,31 +362,17 @@ export function createDemoBackend(): Backend {
       await delay();
       const d = await load();
       if (d.users.some((u) => matches(u, phone))) throw new AppError(isEmail(phone) ? 'هذا البريد مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.' : 'هذا الرقم مسجّل مسبقاً. سجّل الدخول أو استعد كلمة السر.', 'exists');
+      // Like Supabase with "Confirm email/phone" off: signed in at once, the address is proven later.
       d.pendingSignups[phone] = { pw: weakHash(password), meta };
-      await save();
+      createFromPending(d, phone);
+      await save(); emit();
+      return { signedIn: true };
     },
     async verifySignUp(phone, code) {
       await delay();
       const d = await load();
-      const pending = d.pendingSignups[phone];
-      if (!pending || code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
-      const id = uuid();
-      const m = pending.meta;
-      const role = m.role;
-      const farms = role === 'member' && !m.farms && !m.raises_livestock && !m.keeps_poultry ? true : m.farms;
-      const byEmail = isEmail(phone);
-      d.users.push({
-        id, phone, pw: pending.pw,
-        profile: profile(id, byEmail ? null : phone, {
-          email: byEmail ? phone : null, contact_phone: m.contact_phone ?? null,
-          country: m.country ?? 'SY', full_name: m.full_name, governorate: m.governorate, city: m.city ?? null, village: m.village ?? null, role,
-          verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
-          created_at: now(),
-        }),
-      });
-      delete d.pendingSignups[phone];
-      d.session = id;
-      audit(d, 'signup', 'profile', id);
+      if (!d.pendingSignups[phone] || code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+      createFromPending(d, phone);
       await save(); emit();
     },
     async resendSignUpCode() { await delay(); },
@@ -406,6 +417,7 @@ export function createDemoBackend(): Backend {
       if (d.users.some((x) => x.id !== u.id && matches(x, newEmail))) throw new AppError('هذا البريد مستخدم في حساب آخر.', 'exists');
       d.emailChanges = { ...d.emailChanges, [u.id]: newEmail };
       await save();
+      return 'codes_sent';
     },
     async resendEmailChange() { await delay(); },
     async confirmEmailChange(currentEmail, currentCode, newEmail, newCode) {
@@ -415,10 +427,37 @@ export function createDemoBackend(): Backend {
         throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
       }
       if (u.phone === currentEmail) u.phone = newEmail; // the demo keeps the login in `phone`
-      u.profile = { ...u.profile, email: newEmail };
+      u.profile = { ...u.profile, email: newEmail, email_verified_at: null };
       delete d.emailChanges[u.id];
       audit(d, 'login_changed', 'profile', u.id);
       await save(); emit();
+    },
+    async addLogin(kind, value) {
+      await delay();
+      const { d, u } = await me();
+      if (d.users.some((x) => x.id !== u.id && matches(x, value))) {
+        throw new AppError(kind === 'email' ? 'هذا البريد مستخدم في حساب آخر.' : 'هذا الرقم مستخدم في حساب آخر.', 'exists');
+      }
+      u.profile = kind === 'email'
+        ? { ...u.profile, email: value, email_verified_at: null }
+        : { ...u.profile, phone: value, phone_verified_at: null };
+      audit(d, 'login_changed', 'profile', u.id);
+      await save();
+      return 'added';
+    },
+    async confirmAddLogin() { await delay(); },
+    async sendContactCode(kind) {
+      await delay();
+      const { p } = await me();
+      if (kind === 'email' && !p.email) throw new AppError('أضف بريدك أولاً.', 'no_email');
+      if (kind === 'phone' && !p.phone) throw new AppError('أضف رقم جوالك أولاً.', 'no_phone');
+    },
+    async confirmContact(kind, code) {
+      await delay();
+      const { u } = await me();
+      if (code !== DEMO_CODE) throw new AppError('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.', 'bad_otp');
+      u.profile = kind === 'email' ? { ...u.profile, email_verified_at: now() } : { ...u.profile, phone_verified_at: now() };
+      await save();
     },
     async changePassword(phone, current, next) {
       const { d, u } = await me();

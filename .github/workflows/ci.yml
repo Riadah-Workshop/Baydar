@@ -75,7 +75,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type check
-        run: deno check supabase/functions/send-otp/index.ts supabase/functions/frost-alerts/index.ts supabase/functions/diagnose/index.ts supabase/functions/ask/index.ts
+        run: deno check supabase/functions/send-otp/index.ts supabase/functions/frost-alerts/index.ts supabase/functions/diagnose/index.ts supabase/functions/ask/index.ts supabase/functions/confirm-contact/index.ts
       - name: End-to-end test with fake WhatsApp and SMS servers
         run: deno test --allow-net --allow-env --allow-run --allow-read supabase/functions/send-otp/hook_test.ts
         env:
@@ -88,3 +88,5 @@ jobs:
         run: deno test --allow-env supabase/functions/diagnose/core_test.ts supabase/functions/diagnose/handler_test.ts
       - name: Ask Baydar with a fake model
         run: deno test supabase/functions/ask/core_test.ts
+      - name: Email and phone proof with a fake Auth
+        run: deno test --allow-env supabase/functions/confirm-contact/handler_test.ts
