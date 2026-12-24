@@ -38,6 +38,7 @@ export default function SignUp() {
   const country = countryPicked ?? siteCountry;
   const id = useLoginInput(country);
   const [gov, setGov] = useState('');
+  const [city, setCity] = useState('');
   const [village, setVillage] = useState('');
   // Email sign-ups may add a phone so the vet or agronomist can call after accepting a request.
   const [cPicked, setCCountry] = useState<(typeof COUNTRIES)[number] | null>(null);
@@ -72,7 +73,7 @@ export default function SignUp() {
     if (pw !== pw2) { setError('كلمتا السر غير متطابقتين.'); return; }
     if (!agree) { setError('يجب الموافقة على سياسة الخصوصية وشروط الاستخدام.'); return; }
     const meta: SignUpMeta = {
-      country, full_name: name.trim(), governorate: gov, village: village.trim() || undefined, role: isMember(who) ? 'member' : who,
+      country, full_name: name.trim(), governorate: gov, city: city.trim() || undefined, village: village.trim() || undefined, role: isMember(who) ? 'member' : who,
       farms: isMember(who) ? farms : false, raises_livestock: isMember(who) ? live : false,
       keeps_poultry: isMember(who) && poultry,
       ...(id.method === 'email' && contactE164 ? { contact_phone: contactE164 } : {}),
@@ -143,8 +144,8 @@ export default function SignUp() {
         <>
           <H1>معلوماتك</H1>
           <Field label="الاسم" value={name} onChangeText={setName} textContentType="name" autoComplete="name" maxLength={80} />
-          <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov} />
-          <Field label="القرية أو البلدة (اختياري)" value={village} onChangeText={setVillage} maxLength={60} />
+          <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov}
+            city={city} onCity={setCity} place={village} onPlace={setVillage} />
           <P small muted>نستخدم البلد والمحافظة لإيصال طلبك إلى أقرب المختصين، ولا نعرض موقعك الدقيق لأحد.</P>
           <Button title="متابعة" onPress={next} />
         </>

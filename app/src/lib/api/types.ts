@@ -17,6 +17,7 @@ export type Profile = {
   notify_frost?: boolean;
   country?: string; // 'SY', 'JO', … (Syria when missing) // optional, typed by the user, shown to the pro after acceptance
   governorate: string | null;
+  city?: string | null; // between the governorate and the village
   village: string | null;
   role: AppRole;
   verification_status: VerificationStatus;
@@ -33,6 +34,7 @@ export type Land = {
   owner_id: string;
   name: string;
   governorate: string | null;
+  city?: string | null;
   village: string | null;
   area_dunam: number | null;
   irrigation: Irrigation;
@@ -116,6 +118,7 @@ export type SignUpMeta = {
   country?: string;
   full_name: string;
   governorate: string;
+  city?: string;
   village?: string;
   role: Exclude<AppRole, 'admin'>;
   farms: boolean;
@@ -284,6 +287,7 @@ export type SellerShop = {
   shop_name: string;
   country: string | null;
   governorate: string | null;
+  city?: string | null;
   address: string | null;
   latitude: number | null;
   longitude: number | null;

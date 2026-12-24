@@ -55,7 +55,7 @@ export function LandOnMapCard({ land, onChanged }: { land: Land; onChanged: () =
   const kml = async () => {
     try {
       const name = `${land.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'ارض'}.kml`;
-      await shareTextFile(name, landKml(land.name, corners, [land.governorate, land.village].filter(Boolean).join(' · ')), 'application/vnd.google-earth.kml+xml', 'com.google.earth.kml');
+      await shareTextFile(name, landKml(land.name, corners, [land.governorate, land.city, land.village].filter(Boolean).join(' · ')), 'application/vnd.google-earth.kml+xml', 'com.google.earth.kml');
     } catch (e) { setMsg({ t: errorText(e), ok: false }); }
   };
 

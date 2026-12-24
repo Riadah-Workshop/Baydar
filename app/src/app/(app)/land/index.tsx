@@ -21,7 +21,7 @@ function LandCard({ l }: { l: Land }) {
         <Icon3D name="wheat" size={46} />
         <View style={{ flex: 1, gap: 2 }}>
           <H2>{l.name}</H2>
-          <P small muted>{[l.governorate, l.village].filter(Boolean).join(' · ') || 'بلا مكان'}</P>
+          <P small muted>{[l.governorate, l.city, l.village].filter(Boolean).join(' · ') || 'بلا مكان'}</P>
         </View>
         <Text style={{ color: colors.muted, fontSize: 20 }} accessibilityElementsHidden>‹</Text>
       </Row>

@@ -13,6 +13,7 @@ export default function MyInfo() {
   const [name, setName] = useState(profile?.full_name ?? '');
   const [country, setCountry] = useState(profile?.country ?? 'SY');
   const [gov, setGov] = useState(profile?.governorate ?? '');
+  const [city, setCity] = useState(profile?.city ?? '');
   const [village, setVillage] = useState(profile?.village ?? '');
   const [contact, setContact] = useState(profile?.contact_phone ?? '');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
@@ -25,7 +26,7 @@ export default function MyInfo() {
     if (!profile.phone && contact.trim() && !c) { setMsg({ t: 'رقم التواصل غير صحيح، أو اتركه فارغاً.', ok: false }); return; }
     setBusy(true);
     try {
-      await api.updateMyProfile({ full_name: name.trim(), country, governorate: gov || null, village: village.trim() || null, ...(!profile.phone ? { contact_phone: c } : {}) });
+      await api.updateMyProfile({ full_name: name.trim(), country, governorate: gov || null, city: city.trim() || null, village: village.trim() || null, ...(!profile.phone ? { contact_phone: c } : {}) });
       await refreshProfile(); setMsg({ t: 'حُفظت معلوماتك.', ok: true });
     } catch (e) { setMsg({ t: errorText(e), ok: false }); } finally { setBusy(false); }
   };
@@ -33,8 +34,8 @@ export default function MyInfo() {
     <SettingsScreen title="معلوماتي" intro="اسمك ومكانك يحددان الطقس والتوصيات والعملة.">
       {msg ? <Banner tone={msg.ok ? 'good' : 'bad'} text={msg.t} /> : null}
       <Field label="الاسم" value={name} onChangeText={setName} maxLength={80} />
-      <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov} />
-      <Field label="القرية" value={village} onChangeText={setVillage} maxLength={60} />
+      <PlacePicker country={country} region={gov || null} onCountry={(c) => { setCountry(c); setGov(''); }} onRegion={setGov}
+        city={city} onCity={setCity} place={village} onPlace={setVillage} />
       {!profile.phone ? (
         <Field label="رقم للتواصل (اختياري)" value={contact} onChangeText={setContact} keyboardType="phone-pad" maxLength={20}
           hint="مع رمز الدولة، مثل 0933123456 لسوريا. يظهر للطبيب أو المهندس فقط بعد قبول طلبك." />

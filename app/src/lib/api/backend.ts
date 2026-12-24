@@ -33,7 +33,7 @@ export interface Backend {
   confirmEmailChange(currentEmail: string, currentCode: string, newEmail: string, newCode: string): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
-  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost' | 'country'>>): Promise<Profile>;
+  updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'city' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost' | 'country'>>): Promise<Profile>;
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>; // for server alerts such as frost
   requestVerification(licenceNumber: string): Promise<void>;
   /** Everything the account holds, as one JSON document (right of access). Needs the connection. */

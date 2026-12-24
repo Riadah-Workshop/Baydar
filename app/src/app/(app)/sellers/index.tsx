@@ -37,10 +37,13 @@ export default function Directory() {
   const shops = useLoad(async () => (tab === 'sellers' ? api.listShops({ country, type, item }) : []), [tab, country, type, item]);
   const pros = useLoad(async () => (tab === 'sellers' ? [] as Professional[] : api.listProfessionals(tab)), [tab]);
 
+  const myGov = profile?.governorate ?? null;
+  const myCity = profile?.city ?? null;
   const sortedShops = useMemo(() => (shops.data ?? []).map((x) => ({
     ...x, d: here && x.shop.latitude != null && x.shop.longitude != null ? km(here, { lat: x.shop.latitude, lon: x.shop.longitude }) : null,
-  })).sort((a, b) => Number(b.shop.governorate === profile?.governorate) - Number(a.shop.governorate === profile?.governorate)
-    || (a.d ?? 1e9) - (b.d ?? 1e9)), [shops.data, here, profile?.governorate]);
+  })).sort((a, b) => Number(b.shop.governorate === myGov) - Number(a.shop.governorate === myGov)
+    || Number(!!myCity && b.shop.city === myCity) - Number(!!myCity && a.shop.city === myCity)
+    || (a.d ?? 1e9) - (b.d ?? 1e9)), [shops.data, here, myGov, myCity]);
   const sortedPros = useMemo(() => [...(pros.data ?? [])].sort((a, b) =>
     Number(b.governorate === profile?.governorate) - Number(a.governorate === profile?.governorate) || Number(b.available) - Number(a.available)), [pros.data, profile?.governorate]);
 
@@ -74,7 +77,8 @@ export default function Directory() {
               <Row>
                 <View style={{ flex: 1 }}><H2>{shop.shop_name}</H2></View>
                 {d != null ? <Badge label={distanceText(d)} /> : null}
-                {shop.governorate === profile?.governorate ? <Badge tone="good" label="في محافظتك" /> : null}
+                {profile?.city && shop.city === profile.city ? <Badge tone="good" label="في مدينتك" />
+                  : shop.governorate === profile?.governorate ? <Badge tone="good" label="في محافظتك" /> : null}
               </Row>
               <P small>{shopSummary(shop, type || item ? [] : prices)}</P>
               {(type || item) ? prices.slice(0, 6).map((p) => <P key={p.id} small>• {p.name} — {FORMS[p.form].name}: {priceText(p)}</P>) : null}

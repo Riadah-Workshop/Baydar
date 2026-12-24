@@ -51,7 +51,7 @@ export default function LandDetail() {
     <Screen>
       <Button title="→ رجوع" variant="ghost" onPress={() => router.back()} />
       <H1>{land.name}</H1>
-      <P small muted>{[land.governorate, land.village].filter(Boolean).join(' · ')} · منطقة {ZONES[land.stability_zone ?? 2]}</P>
+      <P small muted>{[land.governorate, land.city, land.village].filter(Boolean).join(' · ')} · منطقة {ZONES[land.stability_zone ?? 2]}</P>
       {err ? <Banner tone="bad" text={err} /> : null}
       <Button title="✎ تعديل الأرض وتحليل التربة" variant="secondary" onPress={() => router.push({ pathname: '/land/new', params: { id: land.id } })} />
       {land.soil_ph == null && land.soil_ec == null

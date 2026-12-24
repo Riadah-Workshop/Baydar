@@ -19,6 +19,10 @@ async def main():
 
         async def shot(n): await page.screenshot(path=SHOTS + n + '.png')
         async def tap(text): await page.get_by_text(text, exact=True).first.click(); await page.wait_for_timeout(700)
+        async def choose(label, option):
+            # a drop-down: open it by its label, then pick the option from the sheet
+            await page.get_by_role('button', name=re.compile('^' + re.escape(label) + ':')).filter(visible=True).last.click(); await page.wait_for_timeout(500)
+            await page.get_by_role('button', name=option, exact=True).filter(visible=True).last.click(); await page.wait_for_timeout(500)
 
         async def login(phone):
             await page.goto(BASE); await page.wait_for_timeout(2500)
@@ -97,7 +101,16 @@ async def main():
         # the livestock role ticks livestock and not farming (checked below: the new user has a herd and no land)
         await tap('متابعة')
         await page.get_by_label('الاسم', exact=True).last.fill('خالد')
-        await tap('حماة'); await tap('متابعة')
+        # the place in four steps: country, governorate, city (drop-downs), then the village typed in
+        assert await page.get_by_role('button', name=re.compile('^المدينة:')).filter(visible=True).count(), 'city drop-down shown'
+        await choose('البلد', 'السعودية'); await choose('المنطقة في السعودية', 'المنطقة الشرقية')
+        await choose('المدينة', 'الأحساء (الهفوف)')
+        await page.get_by_label('اسم المكان (قرية، حي، أي اسم) — اختياري', exact=True).last.fill('المبرز')
+        await shot('47_signup_place')
+        await choose('البلد', 'سوريا')
+        assert await page.get_by_role('button', name='المدينة: اختر المحافظة أولاً').filter(visible=True).count(), 'a new country clears the city'
+        await choose('المحافظة في سوريا', 'حماة'); await choose('المدينة', 'مصياف')
+        await tap('متابعة')
         await page.get_by_label('رقم الهاتف', exact=True).last.fill('0987654321')
         await page.get_by_label('كلمة السر', exact=True).last.fill('12345678'); await page.wait_for_timeout(300)
         assert await page.get_by_text('• كلمة سر شائعة وسهلة التخمين').count(), 'common password blocked'
@@ -196,7 +209,11 @@ async def main():
         await page.get_by_role('checkbox', name='مدجنة أو فقاسة').first.click()
         await tap('متابعة')
         await page.get_by_label('الاسم', exact=True).last.fill('أم سامر')
-        await tap('طرطوس'); await tap('متابعة')
+        await choose('المحافظة في سوريا', 'طرطوس')
+        # a city that is not in the list is typed in
+        await choose('المدينة', 'مدينة أخرى (اكتبها)')
+        await page.get_by_label('اسم المدينة', exact=True).last.fill('الحميدية')
+        await tap('متابعة')
         await page.get_by_label('رقم الهاتف', exact=True).last.fill('0966111222')
         await page.get_by_label('كلمة السر', exact=True).last.fill('بيض طازج كل يوم')
         await page.get_by_label('أعد كتابة كلمة السر', exact=True).last.fill('بيض طازج كل يوم')

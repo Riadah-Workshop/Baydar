@@ -38,7 +38,7 @@ export function sellsLines(prices: PriceItem[]): string[] {
 
 /** The shop described in plain sentences, written by the app from what the seller ticked. */
 export function shopSummary(shop: SellerShop, prices: PriceItem[]): string {
-  const where = [shop.governorate, shop.address].filter(Boolean).join('، ');
+  const where = [shop.governorate, shop.city, shop.address].filter(Boolean).join('، ');
   const parts = [`${shop.shop_name}${where ? ` في ${where}` : ''}.`];
   const sells = sellsLines(prices);
   if (sells.length) parts.push(`يبيع ${sells.join('؛ ')}.`);
