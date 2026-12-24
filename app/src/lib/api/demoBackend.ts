@@ -175,9 +175,9 @@ function seed(): DB {
     { id: 'bc-2', governorate: null, title: 'تذكير: الجرعة المعززة للحمى القلاعية', body: 'موعدها تشرين الأول – تشرين الثاني. راجع طبيبك البيطري.', audience: 'livestock', created_at: daysAgo(3) },
   ];
   const shops: SellerShop[] = [
-    { seller_id: 'demo-seller', shop_name: 'مشتل الجزيرة', country: 'SY', governorate: 'الحسكة', address: 'تل تمر، طريق الحسكة', latitude: 36.6545, longitude: 40.3712,
+    { seller_id: 'demo-seller', shop_name: 'مشتل الجزيرة', country: 'SY', governorate: 'الحسكة', city: 'تل تمر', address: 'طريق الحسكة', latitude: 36.6545, longitude: 40.3712,
       contact_phone: '963988888888', whatsapp: true, hours: '7 صباحاً – 7 مساءً', services: ['delivery', 'fertilizer', 'advice', 'nursery'], about: 'بذور حبوب وخضار معقّمة، وأشتال فواكه وورود من مشتلنا.', updated_at: daysAgo(2) },
-    { seller_id: 'demo-seller2', shop_name: 'بذور الشام', country: 'SY', governorate: 'ريف دمشق', address: 'الزبداني، السوق', latitude: 33.7247, longitude: 36.1001,
+    { seller_id: 'demo-seller2', shop_name: 'بذور الشام', country: 'SY', governorate: 'ريف دمشق', city: 'الزبداني', address: 'السوق', latitude: 33.7247, longitude: 36.1001,
       contact_phone: '963977777777', whatsapp: true, hours: '8 صباحاً – 6 مساءً', services: ['pesticides', 'irrigation', 'tools'], about: null, updated_at: daysAgo(6) },
   ];
   const price = (seller: string, i: number, item_code: string, crop_type: PriceItem['crop_type'], form: PriceItem['form'], name: string, value: number, unit: string): PriceItem =>
@@ -354,7 +354,7 @@ export function createDemoBackend(): Backend {
         id, phone, pw: pending.pw,
         profile: profile(id, byEmail ? null : phone, {
           email: byEmail ? phone : null, contact_phone: m.contact_phone ?? null,
-          country: m.country ?? 'SY', full_name: m.full_name, governorate: m.governorate, village: m.village ?? null, role,
+          country: m.country ?? 'SY', full_name: m.full_name, governorate: m.governorate, city: m.city ?? null, village: m.village ?? null, role,
           verification_status: role === 'member' ? 'none' : 'pending', farms, raises_livestock: m.raises_livestock, keeps_poultry: role === 'member' && !!m.keeps_poultry,
           created_at: now(),
         }),

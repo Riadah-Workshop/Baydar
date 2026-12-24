@@ -25,7 +25,7 @@ export default function Account() {
   if (!profile) return null;
   const isPro = profile.role === 'vet' || profile.role === 'agronomist' || profile.role === 'seller';
   const login = showLogin(profile.phone ?? profile.email ?? '');
-  const place = [countryOf(profile.country).name, profile.governorate, profile.village].filter(Boolean).join(' · ');
+  const place = [countryOf(profile.country).name, profile.governorate, profile.city, profile.village].filter(Boolean).join(' · ');
   const acts = [profile.farms && 'أزرع أرضاً', profile.raises_livestock && 'أربي مواشي', profile.keeps_poultry && 'مدجنة أو فقاسة'].filter(Boolean).join(' · ');
   const initial = (profile.full_name ?? '').trim().charAt(0) || '؟';
 

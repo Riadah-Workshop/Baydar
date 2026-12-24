@@ -26,6 +26,7 @@ function ShopForm({ shop }: { shop: SellerShop | null }) {
   const country = profile?.country ?? 'SY';
   const [name, setName] = useState(shop?.shop_name ?? profile?.full_name ?? '');
   const [gov, setGov] = useState<string | null>(shop ? shop.governorate : profile?.governorate ?? null);
+  const [city, setCity] = useState(shop?.city ?? '');
   const [address, setAddress] = useState(shop?.address ?? '');
   const [point, setPoint] = useState<{ lat: number; lon: number } | null>(shop?.latitude != null && shop.longitude != null ? { lat: shop.latitude, lon: shop.longitude } : null);
   const [locMsg, setLocMsg] = useState<string | null>(null);
@@ -55,7 +56,7 @@ function ShopForm({ shop }: { shop: SellerShop | null }) {
     setBusy(true);
     try {
       await api.saveMyShop({
-        shop_name: name.trim(), country, governorate: gov, address: address.trim() || null,
+        shop_name: name.trim(), country, governorate: gov, city: city.trim() || null, address: address.trim() || null,
         latitude: point?.lat ?? null, longitude: point?.lon ?? null,
         contact_phone: number, whatsapp, hours: hours.trim() || null, services, about: about.trim() || null,
       });
@@ -73,8 +74,8 @@ function ShopForm({ shop }: { shop: SellerShop | null }) {
       <H1>{shop ? 'بيانات المتجر' : 'أنشئ متجرك'}</H1>
       {err ? <Banner tone="bad" text={err} /> : null}
       <Field label="اسم المتجر أو المشتل" value={name} onChangeText={setName} maxLength={80} />
-      <PlacePicker country={country} region={gov} onRegion={setGov} lockCountry regionTitle="المحافظة" />
-      <Field label="العنوان (الحي، الشارع، علامة قريبة)" value={address} onChangeText={setAddress} maxLength={200} />
+      <PlacePicker country={country} region={gov} onRegion={setGov} lockCountry
+        city={city} onCity={setCity} place={address} onPlace={setAddress} placeLabel="العنوان (الحي، الشارع، علامة قريبة)" placeMax={200} />
 
       <H2>الموقع على الخريطة</H2>
       <Button title={point ? '📍 حدّث الموقع (وأنت في المتجر)' : '📍 حدد موقع المتجر وأنت فيه'} variant="secondary" onPress={locate} />

@@ -36,6 +36,7 @@ function LandForm({ initial }: { initial?: Land }) {
   const { profile } = useAuth();
   const [name, setName] = useState(initial?.name ?? '');
   const [gov, setGov] = useState(initial ? initial.governorate ?? '' : profile?.governorate ?? '');
+  const [city, setCity] = useState(initial ? initial.city ?? '' : profile?.city ?? '');
   const [village, setVillage] = useState(initial ? initial.village ?? '' : profile?.village ?? '');
   const [area, setArea] = useState(str(initial?.area_dunam));
   const [irr, setIrr] = useState<Irrigation>(initial?.irrigation ?? 'rainfed');
@@ -82,7 +83,7 @@ function LandForm({ initial }: { initial?: Land }) {
     const cornerRows = (b: Boundary) => b.map((c, i) => ({ seq: i, latitude: c[0], longitude: c[1], altitude_m: null, accuracy_m: null, note: null }));
     try {
       const fields = {
-        name: name.trim(), governorate: gov || null, village: village.trim() || null, area_dunam: a,
+        name: name.trim(), governorate: gov || null, city: city.trim() || null, village: village.trim() || null, area_dunam: a,
         irrigation: irr, stability_zone: zone, soil_ph: p, soil_ec: e, organic_matter: o,
         texture, previous_crops: prev, latitude: where?.[0] ?? null, longitude: where?.[1] ?? null,
       };
@@ -111,9 +112,9 @@ function LandForm({ initial }: { initial?: Land }) {
       <H1>{initial ? `تعديل ${initial.name}` : 'أرض جديدة'}</H1>
       {error ? <Banner tone="bad" text={error} /> : null}
       <Field label="اسم الأرض" value={name} onChangeText={setName} maxLength={60} />
-      <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null} regionTitle="المكان"
-        onRegion={(r) => { setGov(r); setZone(regionZone(profile?.country, r) ?? zone); }} />
-      <Field label="القرية (اختياري)" value={village} onChangeText={setVillage} />
+      <PlacePicker lockCountry country={profile?.country ?? 'SY'} region={gov || null}
+        onRegion={(r) => { setGov(r); setZone(regionZone(profile?.country, r) ?? zone); }}
+        city={city} onCity={setCity} place={village} onPlace={setVillage} placeLabel="اسم المكان (القرية أو الحي) — اختياري" />
       <Button title={point ? 'تم تحديد موقع الأرض ✓ (اضغط لتحديثه)' : 'حدد موقع الأرض من هاتفي (اختياري)'} variant="secondary"
         onPress={async () => { setLocMsg(null); const r = await pickLocation(); if (r.ok) setPoint(r.point); setLocMsg(r.message); }} />
       {locMsg ? <P small muted>{locMsg}</P> : <Explain title="لماذا أحدد موقعي الآن؟"><P small>قف في أرضك واضغط الزر ليكون الطقس والتوصيات لأرضك بالضبط. بدونه نستخدم طقس مركز المحافظة.</P></Explain>}
