@@ -140,6 +140,7 @@
    - **Reset password**: العنوان `رمز استعادة كلمة السر في بيدر`، والمحتوى من `supabase/templates/recovery.html`.
    - المهم أن يحتوي القالب على `{{ .Token }}` (الرمز)، لأن التطبيق يطلب رمزاً لا رابطاً.
    - **Change email address**: العنوان `رمز تغيير بريدك في بيدر`، والمحتوى من `supabase/templates/email_change.html`. يستخدمه «حسابي ← تغيير البريد الإلكتروني»: يصل رمز إلى البريد القديم ورمز إلى الجديد (فعّل **Secure email change**).
+   - **Magic Link**: العنوان `رمز توثيق بريدك في بيدر`، والمحتوى من `supabase/templates/magic_link.html`. يصل منه رمز «توثيق البريد» في «حسابي ← البريد والجوال».
    - **Security notifications → Email address changed**: فعّله، والعنوان `تغيّر بريد حسابك في بيدر`، والمحتوى من `supabase/templates/email_changed_notification.html`.
 3. **مرسل بريد خاص (SMTP)** — ضروري: مرسل Supabase المجاني لا يرسل إلا لأعضاء فريقك، وبحد رسالتين تقريباً في الساعة.
    - أنشئ حساباً مجانياً في **Brevo** (300 رسالة يومياً) أو **Resend** (3000 شهرياً).
@@ -148,6 +149,14 @@
 4. **Authentication → Rate Limits**: ارفع «emails per hour» إلى 30 مثلاً بعد تفعيل SMTP.
 5. **URL Configuration**: ضع `https://baydar.tech` في Site URL، وأضف في Redirect URLs: `https://baydar.tech/**` و`baydar://` و`baydar://**` (رابط التطبيق). القيم نفسها في `supabase/config.toml`، لكن ذلك الملف لا يغيّر المشروع الحي.
 6. **Authentication → Emails → Security notifications → Password changed**: فعّله، والعنوان `تم تغيير كلمة السر في بيدر`، والمحتوى من `supabase/templates/password_changed_notification.html`. يصل المستخدمَ بريد كلما تغيّرت كلمة سره، فيعرف إن غيّرها غيره.
+
+**الدخول أولاً والتوثيق لاحقاً:** يسجّل المستخدم ببريده أو رقمه أو كليهما، ويدخل فوراً بلا رمز، ثم يوثّق كلاً منهما برمز من «حسابي ← البريد والجوال» (يذكّره بذلك تنبيه في الرئيسية). يتطلب ذلك في Supabase، **بعد** تشغيل Update database (الملف 23):
+- **Authentication → Sign In / Providers → Email**: أوقف **Confirm email**.
+- **Authentication → Sign In / Providers → Phone** (إن كان الهاتف مفعّلاً): أوقف **Confirm phone**.
+- قالب **Magic Link** أعلاه.
+ما دام التأكيد مفعّلاً يبقى التطبيق يطلب الرمز عند التسجيل كما كان. يحفظ بيدر التوثيق في `profiles.email_verified_at` و`phone_verified_at` (يضعهما البرنامج `confirm-contact` على الخادم فقط، ويُمسحان إن تغيّر العنوان)، لأن Supabase يعدّ كل عنوان مؤكداً حين يكون التأكيد موقوفاً.
+
+**حفظ معلومات الدخول والبصمة:** في شاشة الدخول خانة «احفظ معلومات الدخول». على الهاتف الذي فيه بصمة أو بصمة وجه تظهر خانة «وادخل بالبصمة في المرة القادمة»: تُحفظ كلمة السر في Keychain/Keystore لهذا الهاتف فقط، ولا تُقرأ إلا بعد البصمة. في الموقع يُحفظ البريد أو الرقم فقط، ويحفظ المتصفح كلمة السر بنفسه. الإيقاف من «حسابي ← الدخول بالبصمة». يحتاج نسخة جديدة من التطبيق (expo-local-authentication).
 
 **طرق الدخول قابلة للاختيار** بالمتغير `EXPO_PUBLIC_AUTH_METHODS`:
 

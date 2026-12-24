@@ -6,6 +6,7 @@ import type {
 } from './types';
 import type { CropType } from '../../content/catalog';
 
+export type ContactKind = 'email' | 'phone';
 export type AuthListener = (userId: string | null) => void;
 
 /** One interface, two implementations: Supabase (real) and Demo (local). */
@@ -15,7 +16,8 @@ export interface Backend {
   currentUserId(): Promise<string | null>;
   onAuthChange(cb: AuthListener): () => void;
   // `login` is either a phone number (digits, E.164 without +) or an email address.
-  signUp(login: string, password: string, meta: SignUpMeta): Promise<void>; // sends a 6-digit code
+  /** Signed in at once when sign-up confirmation is off (the email or phone is proven later); else a 6-digit code was sent. */
+  signUp(login: string, password: string, meta: SignUpMeta): Promise<{ signedIn: boolean }>;
   verifySignUp(login: string, code: string): Promise<void>;
   resendSignUpCode(login: string): Promise<void>;
   signIn(login: string, password: string): Promise<void>;
@@ -28,9 +30,16 @@ export interface Backend {
   deleteAccount(): Promise<void>;
   // Email accounts change their address with a code sent to the current address and one sent to the new one
   // (Supabase "secure email change"). Nothing changes until the codes are entered.
-  requestEmailChange(currentEmail: string, password: string, newEmail: string): Promise<void>; // checks the password, sends the codes
+  requestEmailChange(currentEmail: string, password: string, newEmail: string): Promise<'changed' | 'codes_sent'>; // checks the password; 'changed' at once when email confirmation is off
   resendEmailChange(newEmail: string): Promise<void>;
   confirmEmailChange(currentEmail: string, currentCode: string, newEmail: string, newCode: string): Promise<void>;
+  // --- proving the email and phone after sign-in (profiles.email_verified_at / phone_verified_at)
+  /** Adds an email or phone to the account as a second way in. 'added' at once, or 'code_sent' when Supabase still wants a code first. */
+  addLogin(kind: ContactKind, value: string): Promise<'added' | 'code_sent'>;
+  confirmAddLogin(kind: ContactKind, value: string, code: string): Promise<void>;
+  /** Sends a 6-digit code to the account's email (email) or phone (WhatsApp or SMS). */
+  sendContactCode(kind: ContactKind): Promise<void>;
+  confirmContact(kind: ContactKind, code: string): Promise<void>;
   // --- profile
   getMyProfile(): Promise<Profile | null>;
   updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'governorate' | 'city' | 'village' | 'farms' | 'raises_livestock' | 'keeps_poultry' | 'available' | 'contact_phone' | 'notify_frost' | 'country'>>): Promise<Profile>;

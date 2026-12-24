@@ -13,6 +13,7 @@ import { RemindersCard } from '../../components/RemindersCard';
 import type { Weather } from '../../lib/weather';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { needsContactProof } from '../../lib/contacts';
 import { useLoad } from '../../lib/useLoad';
 import { colors, alignRight } from '../../lib/theme';
 
@@ -73,6 +74,13 @@ export default function Home() {
       </View>
 
       {api.mode === 'demo' ? <Banner tone="good" text="نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط." /> : null}
+      {needsContactProof(profile) ? (
+        <Card onPress={() => router.push('/account/contacts')} accessibilityLabel="وثّق بريدك أو جوالك">
+          <Banner tone="warn" text={profile.email || profile.phone
+            ? 'وثّق بريدك أو جوالك برمز يصل إليه، لتستعيد حسابك إن نسيت كلمة السر. اضغط هنا.'
+            : 'أضف بريدك أو جوالك ووثّقه، لتستعيد حسابك إن نسيت كلمة السر. اضغط هنا.'} />
+        </Card>
+      ) : null}
       {profile.role === 'seller' ? (
         <Card onPress={() => router.push('/shop')} style={{ backgroundColor: colors.green, borderColor: colors.green }}>
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', ...alignRight }}>متجري</Text>

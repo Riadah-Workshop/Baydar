@@ -62,7 +62,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ready,
     userId,
     profile,
-    refreshProfile: () => loadProfile(userId),
+    // the signed-in user as of now, not of this render (a screen may call it right after signing in)
+    refreshProfile: async () => loadProfile(await api.currentUserId()),
     signOut: async (opts) => { await api.signOut(opts); },
     resetInProgress,
     setResetInProgress,

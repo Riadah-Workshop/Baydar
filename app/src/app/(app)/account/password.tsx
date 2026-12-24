@@ -4,6 +4,7 @@ import { Banner, Button, Field, PasswordMeter } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { checkPassword } from '../../../lib/password';
+import { updateSavedPassword } from '../../../lib/quickLogin';
 import { errorText } from '../../../lib/useLoad';
 
 export default function ChangePassword() {
@@ -22,7 +23,7 @@ export default function ChangePassword() {
     if (!c.ok) { setMsg({ t: 'كلمة السر: ' + c.problems.join('، '), ok: false }); return; }
     if (pw !== pw2) { setMsg({ t: 'كلمتا السر غير متطابقتين.', ok: false }); return; }
     setBusy(true);
-    try { await api.changePassword(login, cur, pw); setCur(''); setPw(''); setPw2(''); setMsg({ t: 'تم تغيير كلمة السر.', ok: true }); }
+    try { await api.changePassword(login, cur, pw); await updateSavedPassword(pw); setCur(''); setPw(''); setPw2(''); setMsg({ t: 'تم تغيير كلمة السر.', ok: true }); }
     catch (e) { setMsg({ t: errorText(e), ok: false }); } finally { setBusy(false); }
   };
   return (
